@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
 <link rel="stylesheet" href="style.css">
 <script>document.documentElement.className = 'js';</script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body data-view="locked">
 
@@ -55,14 +55,16 @@
     <div id="stops" role="group" aria-label="Go to a project"></div>
   </div>
   <p id="speed"><b>0</b> km/h</p>
+  <div id="game"><p id="letters" role="img"></p><p id="lap"></p></div>
   <div class="modes">
     <button data-do="auto" aria-pressed="false">Autopilot</button>
+    <button data-do="night" aria-pressed="false">Night</button>
     <button data-do="camera">Driver’s view</button>
-    <button data-go="outside">Back to studio</button>
+    <button data-go="outside"><span class="wide">Back to s</span><span class="slim">S</span>tudio</button>
   </div>
   <div id="pedals">
     <div><button data-key="left" aria-label="Steer left">◀</button><button data-key="right" aria-label="Steer right">▶</button></div>
-    <div><button data-key="brake">Brake</button><button data-key="gas">Go</button></div>
+    <div><button data-key="hand">Drift</button><button data-key="brake">Brake</button><button data-key="gas">Go</button></div>
   </div>
 </div>
 

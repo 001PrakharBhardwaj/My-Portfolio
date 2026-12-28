@@ -15,7 +15,9 @@ Double-click `start.bat` on Windows, or run `python serve.py` and open http://lo
 
 ## Driving
 
-W or ↑ to go, A/D or ←/→ to steer, Space to brake, C to change view.
+W or ↑ to go, S or ↓ to brake, A/D or ←/→ to steer. Hold Space in a corner to drift. C changes the view, N turns day to night, H sounds the horn.
+
+Seven letters are hidden along the road. Find them all to unlock a secret paint. Cross the start line at the wheel to time a lap; your best lap is saved in your browser.
 
 ## How it's made
 
@@ -26,6 +28,10 @@ Plain HTML, CSS and JavaScript with [Three.js](https://threejs.org), and no buil
 | `index.html` | The page and all the text |
 | `js/car.js` | The car |
 | `js/world.js` | The road and the project stops |
+| `js/scenery.js` | Town, lake, tunnel, wind turbines, balloons and night lights |
+| `js/play.js` | Letters, ramps, cones, drifting and lap times |
 | `js/main.js` | Camera, controls and driving |
 | `js/sound.js` | Engine, doors and other sounds |
 | `js/env.js` | Studio reflections |
+
+Adding `?debug` to the address exposes a `debug` object in the console for testing.

@@ -1,5 +1,5 @@
 // Every sound is generated here; there are no audio files.
-let ac, master, eng, on = true;
+let ac, master, eng, squeal, on = true;
 function init() {
   if (ac) return;
   ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -25,6 +25,14 @@ export const sound = {
   whirr() { init(); noise(ac.currentTime, .5, 900, .14); },
   click() { init(); noise(ac.currentTime, .05, 3000, .3); },
   shutter() { init(); const t = ac.currentTime; noise(t, .05, 6000, .6); noise(t + .08, .06, 4000, .4); },
+  knock() { init(); const t = ac.currentTime; noise(t, .09, 1400, .6); tone(190, t, .05, 'triangle', .2); },
+  ding(n) { init(); const t = ac.currentTime, f = 523 * 2 ** ([0, 2, 4, 5, 7, 9, 11, 12][Math.min(7, n - 1)] / 12); tone(f, t, .12, 'triangle', .3); tone(f * 1.5, t + .09, .2, 'triangle', .26); if (n > 7) { tone(f * 2, t + .2, .4, 'triangle', .26); } },
+  horn() { init(); const t = ac.currentTime; tone(392, t, .42, 'sawtooth', .13); tone(494, t, .42, 'sawtooth', .13); },
+  slide(k) { // tyre squeal: looped noise through a narrow filter
+    if (!ac || (!k && !squeal)) return;
+    if (!squeal) { const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 7; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(master); s.start(); squeal = { f, g }; }
+    squeal.g.gain.setTargetAtTime(k * .75, ac.currentTime, .05); squeal.f.frequency.setTargetAtTime(900 + k * 500, ac.currentTime, .08);
+  },
   start() {
     init();
     if (eng) return;
@@ -40,12 +48,12 @@ export const sound = {
     os.forEach(([o, k]) => { o.frequency.setValueAtTime(150 * k, t + .55); o.frequency.setTargetAtTime(44 * k, t + .85, .3); });
     eng.free = t + 1.9;
   },
-  rev(rpm, load) { // rpm 0..1
+  rev(rpm, load, tunnel) { // rpm 0..1
     if (!eng || ac.currentTime < eng.free) return;
     const t = ac.currentTime, hz = 42 + rpm * 165;
     eng.os.forEach(([o, k]) => o.frequency.setTargetAtTime(hz * k, t, .06));
     eng.f.frequency.setTargetAtTime(260 + rpm * 1100 + load * 700, t, .08);
-    eng.g.gain.setTargetAtTime(.1 + rpm * .08 + load * .09, t, .1);
+    eng.g.gain.setTargetAtTime((.1 + rpm * .08 + load * .09) * (tunnel ? 1.8 : 1), t, .1);
   },
-  stop() { if (!eng) return; const e = eng, t = ac.currentTime; eng = null; e.g.gain.cancelScheduledValues(t); e.g.gain.setTargetAtTime(0, t, .15); e.os.forEach(([o]) => o.stop(t + 1)); },
+  stop() { this.slide(0); if (!eng) return; const e = eng, t = ac.currentTime; eng = null; e.g.gain.cancelScheduledValues(t); e.g.gain.setTargetAtTime(0, t, .15); e.os.forEach(([o]) => o.stop(t + 1)); },
 };

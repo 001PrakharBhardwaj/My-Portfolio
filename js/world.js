@@ -1,11 +1,13 @@
 // The road: a closed loop with one roadside place for each project.
 import * as THREE from 'three';
+import { addScenery } from './scenery.js';
 
 const PTS = [[0, 0], [110, 6], [200, -40], [235, -140], [185, -225], [85, -215], [10, -255], [-95, -285], [-185, -225], [-200, -115], [-135, -55], [-80, 5]];
 const N = 1800, HALF = 5.6;
+const NIGHT_LOW = new THREE.Color(.10, .10, .34), NIGHT_HIGH = new THREE.Color(.012, .016, .07);
 const rnd = ((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(4711);
 
-export function createWorld() {
+export function createWorld(touch) {
   const group = new THREE.Group();
   const curve = new THREE.CatmullRomCurve3(PTS.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
   curve.arcLengthDivisions = 1200;
@@ -19,13 +21,23 @@ export function createWorld() {
     const c = near == null ? 0 : idx(near), w = near == null ? N / 2 : 40;
     for (let k = -w; k <= w; k++) { const i = (c + k + N) % N, d = (P[i].x - x) ** 2 + (P[i].z - z) ** 2; if (d < best) { best = d; bi = i; } }
     const t = T[bi], dx = x - P[bi].x, dz = z - P[bi].z;
-    return { s: bi / N * L, side: -t.z * dx + t.x * dz, i: bi };
+    return { s: bi / N * L + (dx * t.x + dz * t.z), side: -t.z * dx + t.x * dz, i: bi };
   }
 
   const mats = {
     ground: new THREE.MeshLambertMaterial(), road: new THREE.MeshLambertMaterial(), line: new THREE.MeshLambertMaterial({ color: 0xffffff }),
     hill: new THREE.MeshLambertMaterial({ color: 0xffffff }), tree: new THREE.MeshLambertMaterial(), trunk: new THREE.MeshLambertMaterial(),
-    dark: new THREE.MeshLambertMaterial({ color: 0x1a1518 }), light: new THREE.MeshLambertMaterial({ color: 0xf4f0ee }), accent: new THREE.MeshLambertMaterial(),
+    dark: new THREE.MeshLambertMaterial({ color: 0x1a1518 }), light: new THREE.MeshLambertMaterial({ color: 0xf4f0ee }), accent: new THREE.MeshLambertMaterial(), rock: new THREE.MeshLambertMaterial({ flatShading: true }), grass: new THREE.MeshLambertMaterial(),
+  };
+  // fields: soft patches of colour, some of them ploughed
+  mats.ground.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position.xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec2 vG;float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+      float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      {float a=gn(vG*.021),b=gn(vG*.09+7.),r=dot(vG,vec2(.8,.6))*1.5,w=fwidth(r);float rows=smoothstep(.62,.66,a)*(.5+.5*sin(r))*(1.-smoothstep(.6,2.2,w));
+      diffuseColor.rgb*=.86+.24*smoothstep(.35,.6,a)+.10*b-.17*rows;}`);
   };
   const mesh = (g, m, x = 0, y = 0, z = 0, parent = group) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
 
@@ -46,13 +58,6 @@ export function createWorld() {
     if (colours) list.forEach((_, i) => im.setColorAt(i, new THREE.Color(1, 1, 1)));
     group.add(im); return im;
   };
-  const dashes = [], posts = [];
-  for (let s = 0; s < L; s += 9) { const p = at(s); dashes.push([p.x, .012, p.z, headingAt(s)]); }
-  for (let s = 0; s < L; s += 14) for (const k of [-1, 1]) { const p = at(s, k * (HALF + 1)); posts.push([p.x, .4, p.z, headingAt(s)]); }
-  many(new THREE.BoxGeometry(3.4, .006, .16), mats.line, dashes);
-  many(new THREE.BoxGeometry(.1, .8, .1), mats.light, posts);
-  many(new THREE.BoxGeometry(.11, .16, .11), mats.accent, posts.map(([x, , z, r]) => [x, .62, z, r]));
-
   // stops, as fractions of the lap
   const stops = [
     { id: 'cineva', name: 'Cineva', f: .10 }, { id: 'phishguard', name: 'PhishGuard', f: .25 }, { id: 'cird', name: 'CIRD', f: .41 },
@@ -63,23 +68,37 @@ export function createWorld() {
   // scenery, kept clear of the road and the stops
   const clear = (x, z, r) => { const q = locate(x, z); return Math.hypot(x - P[q.i].x, z - P[q.i].z) > r ? q : null; };
   const near = (q, d) => stops.some((o) => { const k = q.s - o.s; return k > -8 && k < d; });
+  const S = addScenery({ group, mats, mesh, many, at, headingAt, locate, clear, near, L, N, P, T, HALF, rnd, stops, touch });
   const trees = [], hills = [];
   while (trees.length < 330) {
     const s = rnd() * L, k = (rnd() < .5 ? -1 : 1) * (HALF + 5 + rnd() ** 2 * 60), p = at(s, k), q = clear(p.x, p.z, HALF + 4);
-    if (!q || (near(q, 55) && Math.abs(k) < 34)) continue;
+    if (!q || (near({ s: q.s + 48 }, 103) && k < 0 && k > -22) || (near(q, 55) && Math.abs(k) < 34) || !S.free(p.x, p.z)) continue;
     const h = 3 + rnd() * 5; trees.push([p.x, h * .5 + .5, p.z, 0, [h * .17, h * .5, h * .17]]);
   }
   for (let i = 0; i < 46; i++) { const a = i / 46 * Math.PI * 2, r = 330 + rnd() * 260, w = 60 + rnd() * 90; hills.push([Math.cos(a) * r + 10, -6, Math.sin(a) * r * .9 - 130, 0, [w, 22 + rnd() * 60, w]]); }
-  for (let i = 0; i < 60 && hills.length < 62; i++) { const x = -160 + rnd() * 350, z = -240 + rnd() * 220; if (clear(x, z, 46)) hills.push([x, -4, z, 0, [26 + rnd() * 10, 9 + rnd() * 10, 26 + rnd() * 10]]); }
-  many(new THREE.SphereGeometry(1, 14, 12), mats.tree, trees);
-  many(new THREE.CylinderGeometry(.09, .12, 1.4, 6), mats.trunk, trees.map(([x, , z]) => [x, .5, z]));
-  const hillMesh = many(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), mats.hill, hills, true);
+  for (let i = 0; i < 60 && hills.length < 62; i++) { const x = -160 + rnd() * 350, z = -240 + rnd() * 220; if (clear(x, z, 46) && S.free(x, z, 24)) hills.push([x, -4, z, 0, [26 + rnd() * 10, 9 + rnd() * 10, 26 + rnd() * 10]]); }
+  { // three kinds of tree: poplars, firs and broad pines
+    const kind = [[], [], []]; trees.forEach((t) => kind[Math.floor(rnd() * 2.99)].push(t));
+    const fir = [], pine = [], trunk = kind[0].map(([x, , z]) => [x, .5, z, 0, [1, 1, 1]]);
+    for (const [x, , z, , [w, h]] of kind[1]) { for (let i = 0; i < 3; i++) fir.push([x, 1 + h * (.35 + i * .42), z, i, [w * (2.1 - i * .5), h * .8, w * (2.1 - i * .5)]]); trunk.push([x, .7, z, 0, [1.2, 1.2, 1.2]]); }
+    for (const [x, , z, , [w, h]] of kind[2]) { const y = h * 1.25; pine.push([x, y, z, 0, [w * 3, w * 1.25, w * 3]], [x + w * 1.3, y - w * .7, z + w * .8, 0, [w * 1.8, w * .85, w * 1.8]], [x - w * 1.5, y - w * .4, z - w * .6, 0, [w * 1.7, w * .8, w * 1.7]]); trunk.push([x, y / 2, z, 0, [1.6, y / 1.4, 1.6]]); }
+    many(new THREE.SphereGeometry(1, 10, 9), mats.tree, kind[0]).castShadow = !touch; many(new THREE.ConeGeometry(1, 1, 9), mats.tree, fir).castShadow = !touch; many(new THREE.SphereGeometry(1, 10, 7), mats.tree, pine).castShadow = !touch;
+    many(new THREE.CylinderGeometry(.09, .13, 1.4, 6), mats.trunk, trunk);
+  }
+  const hillMesh = many(new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), mats.hill, hills, true);
   const sun = new THREE.Mesh(new THREE.CircleGeometry(62, 64), new THREE.MeshBasicMaterial({ fog: false, toneMapped: false })); group.add(sun);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(850, 24, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() } },
     vertexShader: 'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: 'varying float h;uniform vec3 a,b;void main(){gl_FragColor=vec4(mix(a,b,smoothstep(.0,.55,h)),1.);\n#include <colorspace_fragment>\n}',
   })); sky.renderOrder = -5; group.add(sky);
+
+  const dashes = [], posts = [];
+  for (let s = 0; s < L; s += 9) { const p = at(s); dashes.push([p.x, .012, p.z, headingAt(s)]); }
+  for (let s = 0; s < L; s += 14) for (const k of [-1, 1]) { if (S.inTunnel(s)) continue; const p = at(s, k * (HALF + 1)); posts.push([p.x, .4, p.z, headingAt(s)]); }
+  many(new THREE.BoxGeometry(3.4, .006, .16), mats.line, dashes);
+  many(new THREE.BoxGeometry(.1, .8, .1), mats.light, posts);
+  many(new THREE.BoxGeometry(.11, .16, .11), mats.accent, posts.map(([x, , z, r]) => [x, .62, z, r]));
 
   /* ---------- places ---------- */
   const place = (s, side, turn = 0) => { const g = new THREE.Group(), p = at(s, side), t = T[idx(s)]; g.position.copy(p); g.rotation.y = Math.atan2(-t.x, -t.z) + turn; group.add(g); return g; };
@@ -174,17 +193,23 @@ export function createWorld() {
   // where the camera should look when parked at each stop
   const look = { cineva: [38, -15, 6], phishguard: [12, 0, 4.4], cird: [31, -12, 6.5], proctoring: [17, -9.5, 5], more: [34, 0, 3.5], contact: [24, 0, 6] };
   for (const o of stops) { const [d, side, y] = look[o.id]; o.look = at(o.s + d, side); o.look.y = y; }
-  const c1 = new THREE.Color();
+  const c1 = new THREE.Color(), c2 = new THREE.Color(); let day, night = 0;
+  const horizon = new THREE.Color();
+  const skies = () => { // unlit colours for the time of day; everything else just gets less light
+    const u = sky.material.uniforms; u.a.value.copy(c1.set(day.bg)).lerp(c2.set(day.bg).multiply(NIGHT_LOW), night); horizon.copy(u.a.value); u.b.value.set(day.sky).lerp(c2.set(day.sky).multiply(NIGHT_HIGH), night);
+    sun.material.color.set(day.sun).lerp(c2.set('#dfe6ff'), night); sun.scale.setScalar(1 - .62 * night); S.setNight(night, u.b.value.clone().lerp(horizon, .5));
+  };
   let armOpen = 0, wasOpen = false, shot = 0;
   return {
-    group, L, stops, at, headingAt, locate, half: HALF, points: P,
+    group, L, stops, S, horizon, mats, mesh, at, headingAt, locate, half: HALF, points: P,
+    setNight(k) { night = k; skies(); },
     setPalette(p) {
+      day = p; S.setPalette(p); skies();
       mats.ground.color.set(p.ground); mats.road.color.set(p.road); mats.tree.color.set(p.tree); mats.trunk.color.set(p.ink); mats.accent.color.set(p.accent);
-      sun.material.color.set(p.sun); sky.material.uniforms.a.value.set(p.bg); sky.material.uniforms.b.value.set(p.sky);
       hills.forEach((h, i) => hillMesh.setColorAt(i, c1.set(p.hill).lerp(new THREE.Color(p.ground), (i * 37 % 10) / 14))); hillMesh.instanceColor.needsUpdate = true;
     },
     update(dt, car, onFlash) { // car: {pos, s, v}
-      sun.position.set(car.pos.x - 330, 66, car.pos.z - 560); sun.lookAt(car.pos.x, 30, car.pos.z); sky.position.set(car.pos.x, 0, car.pos.z);
+      S.update(dt, car.pos); sun.position.set(car.pos.x - 330, 66 + night * 90, car.pos.z - 560); sun.lookAt(car.pos.x, 30, car.pos.z); sky.position.set(car.pos.x, 0, car.pos.z);
       const wrap = (d) => ((d + L * 1.5) % L) - L / 2;
       const g = wrap(stop.phishguard.s + 12 - car.s), open = !car.holding && g < 6 + car.v * 2.2 && g > -14;
       const idle = g > 0 && g < 16; armOpen += ((open || (idle && (this.wait = (this.wait || 0) + dt) > 1.6) ? 1 : 0) - armOpen) * Math.min(1, dt * 5); if (!idle) this.wait = 0;

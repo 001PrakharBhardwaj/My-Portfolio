@@ -72,6 +72,11 @@ function buildBody(U = 200, V = 64) {
 }
 
 /* ---------- masks: signed distances, in JS and GLSL alike ---------- */
+// Round a polygon's corners so cut lines read as pressed metal, not straight facets.
+function soften(pts, n = 1, k = .2) {
+  for (; n--;) pts = pts.flatMap((p, i) => { const q = pts[(i + 1) % pts.length]; return [[p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k], [q[0] + (p[0] - q[0]) * k, q[1] + (p[1] - q[1]) * k]]; });
+  return pts;
+}
 let polyId = 0;
 const ax = { xy: ['x', 'y'], xz: ['x', 'z'], zy: ['z', 'y'] };
 function poly(plane, pts, round = 0) {
@@ -148,15 +153,15 @@ function offsetGeometry(g, k) {
 const WX = [1.36, -1.36], WY = .355;
 const arches = any(both(circle(WX[0], WY, .4), above('z', .5)), both(circle(WX[1], WY, .41), above('z', .5)));
 const doorCut = both(poly('xy', [[.80, .24], [.86, .62], [.70, .80], [.16, 1.075], [-.42, 1.09], [-.60, .86], [-.62, .60], [-.44, .24]], .015), above('z', .40));
-const sideGlass = both(poly('xy', [[.60, .805], [.13, 1.03], [-.36, 1.045], [-.52, .88], [-.1, .835]], .01), above('z', .40));
-const quarterGlass = both(poly('xy', [[-.63, .90], [-.50, 1.05], [-.72, 1.02], [-1.02, .93]], .005), above('z', .40));
-const windscreen = both(poly('xz', [[1.0, -.1], [.98, .3], [.86, .58], [.70, .66], [.20, .50], [.12, .3], [.10, -.1]], .01), above('y', .70));
-const deck = both(poly('xz', [[-.62, -.1], [-.64, .36], [-.80, .43], [-1.78, .37], [-1.86, -.1]], .02), above('y', .75));
+const sideGlass = both(poly('xy', soften([[.63, .80], [.15, 1.035], [-.37, 1.055], [-.54, .875], [-.1, .83]]), .012), above('z', .40));
+const quarterGlass = both(poly('xy', soften([[-.62, .895], [-.49, 1.055], [-.72, 1.025], [-1.05, .925]]), .006), above('z', .40));
+const windscreen = both(poly('xz', soften([[1.0, -.4], [.99, .3], [.87, .60], [.70, .69], [.19, .51], [.11, .3], [.09, -.4]], 2), .01), above('y', .70));
+const deck = both(poly('xz', soften([[-.61, -.4], [-.63, .38], [-.80, .45], [-1.79, .39], [-1.88, -.4]]), .02), above('y', .75));
 const deckGlass = grow(deck, -.055);
-const bonnet = both(poly('xz', [[1.07, -.1], [1.09, .5], [1.2, .58], [1.72, .56], [2.0, .3], [2.03, -.1]], .02), above('y', .4));
-const lamps = both(poly('xz', [[2.13, .44], [2.03, .72], [1.80, .87], [1.58, .885], [1.78, .74], [1.98, .5]], .008), above('y', .40));
+const bonnet = both(poly('xz', soften([[1.06, -.5], [1.08, .52], [1.2, .61], [1.72, .585], [1.99, .34], [2.05, -.5]], 2), .02), above('y', .4));
+const lamps = both(poly('xz', soften([[2.14, .43], [2.04, .73], [1.80, .88], [1.55, .89], [1.78, .74], [1.98, .5]]), .008), above('y', .40));
 const noseVents = both(any(poly('zy', [[-.1, .175], [.34, .175], [.40, .29], [-.1, .29]], .012), poly('zy', [[.50, .185], [.80, .20], [.84, .40], [.60, .31]], .012)), above('x', 1.7));
-const sideVent = both(poly('xy', [[-.60, .58], [-.70, .80], [-.98, .80], [-.80, .60], [-.66, .36], [-.55, .36]], .012), above('z', .6));
+const sideVent = both(poly('xy', soften([[-.60, .58], [-.70, .81], [-1.0, .81], [-.80, .60], [-.66, .34], [-.55, .34]]), .012), above('z', .6));
 const tailPanel = both(poly('zy', [[-.1, .63], [.86, .67], [.87, .79], [-.1, .785]], .012), below('x', -1.95));
 const tailLow = both(poly('zy', [[-.1, .1], [.99, .1], [.90, .42], [.55, .50], [-.1, .50]], .01), below('x', -1.9));
 const sill = both(below('y', .215), above('y', -1));
@@ -179,6 +184,7 @@ export function createCar() {
     tan: new THREE.MeshStandardMaterial({ color: 0xb06a3c, roughness: .6 }),
     head: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
     tail: new THREE.MeshBasicMaterial({ color: 0xff1a10, toneMapped: false }),
+    glow: new THREE.MeshBasicMaterial({ color: 0xd81e05, toneMapped: false }),
     amber: new THREE.MeshBasicMaterial({ color: 0x3a1c02, toneMapped: false }),
   };
   const paints = [], glasses = [];
@@ -206,6 +212,11 @@ export function createCar() {
   skin(car, body, grow(quarterGlass, -GAP), M.glass);
   skin(car, inner, both(not(arches), not(grow(doorCut, -.03)), not(grow(windscreen, -.055)), not(grow(quarterGlass, -.012)), not(grow(deck, -.02)), not(grow(bonnet, -.02))), M.matte);
 
+  { // close the tail, where the body surface ends in an open lip
+    const pos = [], ix = [], n = 48; for (let i = 0; i <= n; i++) { const p = surface(1, i / n); pos.push(p[0] + .004, p[1], p[2], p[0] + .004, p[1], -p[2]); if (i < n) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); add(car, g, M.matte).castShadow = false;
+  }
+
   // Dihedral doors
   const doors = [1, -1].map((s) => {
     const pivot = new THREE.Group(), leaf = new THREE.Group();
@@ -217,6 +228,8 @@ export function createCar() {
     skin(leaf, body, grow(sideGlass, -.001), M.glass, s);
     skin(leaf, inner, both(grow(doorCut, -.004), not(grow(sideGlass, -.016))), M.leather, s);
     add(leaf, box(.46, .035, .05), M.accent, .12, .60, .845 * s);
+    add(leaf, box(.62, .006, .006, .003), M.glow, .08, .632, .868 * s);
+    const spk = add(leaf, new THREE.CylinderGeometry(.075, .075, .012, 32).rotateX(Math.PI / 2), M.dark, .42, .42, .886 * s); spk.scale.set(1, 1, 1);
     add(leaf, box(.10, .018, .02, .008), M.gloss, -.40, .70, .955 * s);
     const arm = add(leaf, box(.05, .03, .18, .012), M.gloss, .56, .80, .90 * s); arm.rotation.x = -.35 * s;
     const pod = add(leaf, new THREE.SphereGeometry(1, 24, 16), M.paint.clone(), .55, .865, 1.03 * s); pod.scale.set(.075, .05, .105); paints.push(pod.material);
@@ -265,7 +278,7 @@ export function createCar() {
     [...pts].reverse().forEach(([x, z]) => sh.lineTo(x, -z));
     const m = add(car, new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }), mat); m.rotation.x = Math.PI / 2; m.position.y = y; return m;
   };
-  plate([...Array.from({ length: 17 }, (_, i) => { const a = i / 16 * Math.PI / 2; return [1.76 + .455 * Math.cos(a) ** .62, .935 * Math.sin(a) ** .9]; }), [1.76, 0]], .15, .018, M.carbon);
+  plate([...Array.from({ length: 17 }, (_, i) => { const a = i / 16 * Math.PI / 2; return [1.76 + .44 * Math.cos(a) ** .82, .915 * Math.sin(a)]; }), [1.76, 0]], .148, .012, M.carbon);
   plate([[.93, 0], [.93, .915], [-.92, .945], [-.92, 0]], .15, .03, M.carbon);
   plate([[-1.75, 0], [-1.75, .8], [-2.12, .76], [-2.16, 0]], .2, .02, M.carbon);
   for (let i = -3; i <= 3; i++) { const f = add(car, box(.36, .13, .014, .004), M.carbon, -1.97, .25, i * .19); f.rotation.z = -.12; }
@@ -276,6 +289,15 @@ export function createCar() {
   { // ducktail
     const g = new THREE.CatmullRomCurve3([[-2.06, .905, -.86], [-2.17, .945, -.5], [-2.2, .955, 0], [-2.17, .945, .5], [-2.06, .905, .86]].map((p) => new THREE.Vector3(...p)));
     const t = add(car, new THREE.TubeGeometry(g, 50, .02, 8), M.gloss); t.scale.y = 1;
+  }
+
+  { // number plates
+    const c = document.createElement('canvas'); c.width = 512; c.height = 116; const x = c.getContext('2d');
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    const draw = () => { x.fillStyle = '#f6f4ef'; x.fillRect(0, 0, 512, 116); x.strokeStyle = '#17120f'; x.lineWidth = 6; x.strokeRect(7, 7, 498, 102); x.fillStyle = '#17120f'; x.font = '800 78px Archivo, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('PRAKHAR', 256, 86, 460); tx.needsUpdate = true; };
+    draw(); document.fonts?.ready.then(draw);
+    const m = new THREE.MeshStandardMaterial({ map: tx, roughness: .5 });
+    const [q] = onBody([[-4, .345, 0]], fwd); if (q) { add(car, box(.014, .1, .43, .004), M.gloss, q.x - .012, .345, 0); const p = add(car, new THREE.PlaneGeometry(.41, .093), m, q.x - .021, .345, 0); p.rotation.y = -Math.PI / 2; }
   }
 
   // Wheels
@@ -305,22 +327,56 @@ export function createCar() {
   add(cabin, box(1.7, .04, 1.62), M.leather, .05, .20, 0);
   add(cabin, box(.06, .62, 1.5, .02), M.leather, -.70, .55, 0);
   for (const s of [1, -1]) add(cabin, box(1.3, .16, .1, .03), M.leather, .1, .26, .83 * s);
-  const seatSide = new THREE.Shape();
-  seatSide.moveTo(.27, .02); seatSide.quadraticCurveTo(.33, .12, .26, .15); seatSide.lineTo(-.06, .09); seatSide.quadraticCurveTo(-.13, .09, -.16, .2);
-  seatSide.lineTo(-.30, .60); seatSide.quadraticCurveTo(-.33, .70, -.38, .69); seatSide.quadraticCurveTo(-.42, .66, -.39, .56); seatSide.lineTo(-.26, .08); seatSide.quadraticCurveTo(-.24, 0, -.16, 0);
-  const bolster = (g, w, z, mat, k = 0) => { const m = add(g, new THREE.ExtrudeGeometry(seatSide, { depth: w, bevelEnabled: true, bevelSize: .018 + k, bevelThickness: .02, bevelSegments: 4, curveSegments: 10 }), mat); m.position.z = z; return m; };
+  // Bucket seats: one closed skin lofted along a spine, with raised bolsters and a quilted middle
+  const SP = [[.31, .06, .17, .0, .05], [.30, .125, .20, .02, .06], [.20, .15, .212, .05, .07], [.02, .12, .218, .07, .07], [-.12, .10, .215, .075, .07], [-.19, .17, .215, .085, .065], [-.225, .31, .222, .1, .06], [-.275, .46, .222, .09, .06], [-.32, .58, .17, .04, .055], [-.345, .66, .125, .02, .05], [-.365, .74, .11, .012, .045], [-.375, .775, .08, 0, .03]];
+  const spine = new THREE.CatmullRomCurve3(SP.map(([x, y]) => new THREE.Vector3(x, y, 0)));
+  const ss = THREE.MathUtils.smoothstep, tan3 = new THREE.Vector3(), at3 = new THREE.Vector3();
+  const seatPoint = (t, q, front, lift = 0, quilt = false) => {
+    const f = t * (SP.length - 1), i = Math.min(SP.length - 2, Math.floor(f)), k = f - i, mixed = (n) => SP[i][n] + (SP[i + 1][n] - SP[i][n]) * (k * k * (3 - 2 * k));
+    const w = mixed(2), b = mixed(3), th = mixed(4), e = Math.abs(q);
+    spine.getPoint(t, at3); spine.getTangent(t, tan3);
+    let h = front ? b * ss(e, .42, .82) - (b + th * .5) * ss(e, .84, 1) ** 2 : -th + th * .5 * ss(e, .7, 1) ** 2;
+    if (quilt) h += .009 * Math.abs(Math.sin(t * Math.PI * 17)) ** .5 * (1 - ss(e, .36, .44));
+    return [at3.x + tan3.y * (h + lift), at3.y - tan3.x * (h + lift), q * w];
+  };
+  const loft = (fn, U, V, closed) => {
+    const pos = [], ix = [];
+    for (let i = 0; i <= U; i++) for (let j = 0; j <= V; j++) pos.push(...fn(i / U, j / V));
+    for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) { const a = i * (V + 1) + j, c = a + V + 1; ix.push(a, a + 1, c, a + 1, c + 1, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+  };
+  const twoSided = (m) => { const c = m.clone(); c.side = THREE.DoubleSide; return c; };
+  M.hide = twoSided(M.leather); M.insert = twoSided(M.accent); M.insert.roughness = .7;
+  const shellGeo = loft((t, v) => (v < .5 ? seatPoint(t, v * 4 - 1, true) : seatPoint(t, 3 - v * 4, false)), 72, 72);
+  const insertGeo = loft((t, v) => seatPoint(.10 + t * .56, (v - .5) * .84, true, .003, true), 150, 16);
+  const beltGeo = [-1, 1].map((k) => loft((t, v) => seatPoint(.36 + t * .37, k * (.27 - t * .06) + (v - .5) * .2, true, .016), 40, 2));
   for (const s of [1, -1]) {
-    const seat = new THREE.Group(); seat.position.set(-.12, .27, .37 * s); cabin.add(seat);
-    bolster(seat, .24, -.12, M.leather); bolster(seat, .045, -.215, M.accent, .018); bolster(seat, .045, .17, M.accent, .018);
-    const head = add(seat, box(.07, .13, .2, .03), M.leather, -.345, .66, 0); head.rotation.z = .25;
-    for (const q of [1, -1]) { const b = add(seat, box(.012, .5, .045, .004), M.accent, -.2, .40, .07 * q); b.rotation.z = .33; }
+    const seat = new THREE.Group(); seat.position.set(-.12, .26, .37 * s); cabin.add(seat);
+    add(seat, shellGeo, M.hide); add(seat, insertGeo, M.insert); beltGeo.forEach((g) => add(seat, g, M.hide));
+    add(seat, box(.02, .06, .07, .008), M.chrome, -.165, .185, 0);
+    add(seat, box(.42, .05, .05, .01), M.dark, 0, -.02, .13); add(seat, box(.42, .05, .05, .01), M.dark, 0, -.02, -.13);
   }
   // dash
   const dash = new THREE.Shape();
   dash.moveTo(.95, .30); dash.lineTo(.62, .36); dash.quadraticCurveTo(.50, .48, .50, .60); dash.quadraticCurveTo(.50, .70, .60, .715); dash.lineTo(1.08, .705); dash.lineTo(1.08, .60);
-  const dm = add(cabin, new THREE.ExtrudeGeometry(dash, { depth: 1.5, bevelEnabled: true, bevelSize: .01, bevelThickness: .01, curveSegments: 12 }), M.leather); dm.position.z = -.75;
-  add(cabin, box(.03, .022, 1.44, .01), M.accent, .500, .585, 0);
-  for (const z of [-.62, -.2, .14, .64]) { const v = add(cabin, new THREE.TorusGeometry(.036, .007, 8, 28), M.chrome, .498, .635, z); v.rotation.y = Math.PI / 2; const d = add(cabin, new THREE.CircleGeometry(.034, 24), M.matte, .497, .635, z); d.rotation.y = -Math.PI / 2; }
+  const wrapIn = (z) => .10 * Math.min(1, Math.abs(z) / .75) ** 2.4;
+  const dg = new THREE.ExtrudeGeometry(dash, { depth: 1.5, steps: 40, bevelEnabled: true, bevelSize: .01, bevelThickness: .01, curveSegments: 14 }).translate(0, 0, -.75);
+  for (let i = 0, p = dg.attributes.position; i < p.count; i++) p.setX(i, p.getX(i) - wrapIn(p.getZ(i)) * (1 - ss(p.getX(i), .6, .95)));
+  dg.computeVertexNormals();
+  add(cabin, dg, M.leather);
+  const across = (y, x = .492) => new THREE.CatmullRomCurve3(Array.from({ length: 25 }, (_, i) => { const z = -.73 + i * .0608; return new THREE.Vector3(x - wrapIn(z), y, z); }));
+  add(cabin, new THREE.TubeGeometry(across(.592), 60, .011, 8), M.accent); add(cabin, new THREE.TubeGeometry(across(.570, .486), 60, .0035, 6), M.glow);
+  { // hood over the instruments
+    const arch = (rz, ry, sh, back) => { for (let i = 0; i <= 28; i++) { const a = Math.PI * (back ? 1 - i / 28 : i / 28), c = Math.cos(a), s = Math.sin(a), x = Math.sign(c) * Math.abs(c) ** .5 * rz, y = Math.abs(s) ** .5 * ry; i || back ? sh.lineTo(x, y) : sh.moveTo(x, y); } };
+    const h = new THREE.Shape(); arch(.192, .128, h); arch(.174, .112, h, true);
+    add(cabin, new THREE.ExtrudeGeometry(h, { depth: .2, bevelEnabled: true, bevelSize: .004, bevelThickness: .006, bevelSegments: 3 }).rotateY(Math.PI / 2), M.leather, .425, .70, .37);
+  }
+  { // rear-view mirror
+    add(cabin, box(.02, .055, .22, .012), M.gloss, .30, 1.02, 0); const g = add(cabin, new THREE.PlaneGeometry(.2, .042), M.chrome, .289, 1.02, 0); g.rotation.y = -Math.PI / 2;
+    add(cabin, box(.012, .07, .02, .004), M.gloss, .315, 1.06, 0);
+  }
+  for (const [z, w] of [[.29, .05], [.37, .06], [.46, .05]]) { const p = add(cabin, box(.012, .1, w, .004), M.dark, .72, .33, z); p.rotation.z = -.4; }
+  for (const z of [-.62, -.2, .14, .64]) { const v = add(cabin, new THREE.TorusGeometry(.036, .007, 8, 28), M.chrome, .488 - wrapIn(z), .635, z); v.rotation.y = Math.PI / 2; const d = add(cabin, new THREE.CircleGeometry(.034, 24), M.matte, .489 - wrapIn(z), .635, z); d.rotation.y = -Math.PI / 2; }
   const tunnel = add(cabin, box(1.15, .2, .2, .05), M.leather, -.02, .32, 0); tunnel.rotation.z = .06;
   const consoleTop = add(cabin, box(.62, .012, .14, .005), M.gloss, .16, .435, 0); consoleTop.rotation.z = .06;
   const start = add(cabin, new THREE.CylinderGeometry(.027, .029, .02, 32), new THREE.MeshStandardMaterial({ color: 0xe01010, emissive: 0xc00000, emissiveIntensity: .7, roughness: .3 }), .33, .456, 0);
@@ -345,6 +401,7 @@ export function createCar() {
   add(steer, new THREE.TubeGeometry(rimShape, 100, .0145, 10, true), M.leather);
   add(steer, box(.03, .085, .11, .02), M.leather, .004, -.005, 0);
   add(steer, box(.014, .03, .31, .006), M.dark, .01, .005, 0); add(steer, box(.014, .12, .03, .006), M.dark, .01, -.055, 0);
+  for (const q of [1, -1]) { add(steer, box(.006, .075, .026, .003), M.dark, .035, .035, .128 * q); for (const y of [.012, -.012]) add(steer, new THREE.CylinderGeometry(.007, .007, .008, 14).rotateZ(Math.PI / 2), q > 0 ? M.accent : M.chrome, -.002, y, .085 * q); }
   add(steer, box(.031, .004, .031, .002), M.accent, 0, .155, 0);
 
   /* ---------- engine: six cylinders, one per group of skills ---------- */
@@ -394,7 +451,7 @@ export function createCar() {
   pose();
   return {
     group: car, M, state, pose, wheels, steer, touch, cluster, cylinders, start, engine, cabin,
-    setPaint(hex, accent) { paints.forEach((m) => m.color.set(hex)); M.accent.color.set(accent); cylinders.forEach((c) => c.mat.color.set(accent)); },
+    setPaint(hex, accent, flip) { paints.forEach((m) => { m.color.set(hex); m.metalness = flip ? .85 : .12; m.roughness = flip ? .3 : .46; m.iridescence = flip ? 1 : 0; m.iridescenceIOR = 2; m.iridescenceThicknessRange = [180, 520]; }); M.accent.color.set(accent); M.insert.color.set(accent); M.glow.color.set(accent); cylinders.forEach((c) => c.mat.color.set(accent)); },
     tint(o) { glasses.forEach((m) => { m.opacity = o; }); },
     lights(on) { M.head.color.set(on ? 0xffffff : 0x55585f); M.tail.color.set(on ? 0xff1a10 : 0x5a0a06); },
     blink(on) { M.amber.color.set(on ? 0xffa000 : 0x3a1c02); },

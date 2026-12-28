@@ -4,6 +4,7 @@ import { createCar } from './car.js';
 import { createWorld } from './world.js';
 import { studioEnv } from './env.js';
 import { sound } from './sound.js';
+import { createPlay, store } from './play.js';
 
 const $ = (q, el = document) => el.querySelector(q), $$ = (q, el = document) => [...el.querySelectorAll(q)];
 const root = document.documentElement, body = document.body;
@@ -17,6 +18,7 @@ const PAINTS = [
   { name: 'Pearl', paint: '#efeee9', accent: '#e0447c', bg: '#eba9c0', sky: '#f9dbe4', ground: '#d9849f', hill: '#b85f80', tree: '#7d2f50', road: '#54293c', sun: '#ffffff', ink: '#330c1d', on: '#fff' },
   { name: 'Black', paint: '#08080a', accent: '#c21807', bg: '#d2452e', sky: '#f08a5d', ground: '#b23320', hill: '#8a2114', tree: '#4d0f0a', road: '#2c1210', sun: '#ffd9a0', ink: '#230604', on: '#fff' },
 ];
+const SECRET = { name: 'Beetle wing, your reward', flip: true, paint: '#1f7a5a', accent: '#7a2bd6', bg: '#a9a2ea', sky: '#e3dcff', ground: '#6f66c9', hill: '#4c43a6', tree: '#2a2170', road: '#2a2648', sun: '#ffffff', ink: '#160f3a', on: '#fff' };
 
 /* ---------- text version works with or without the car ---------- */
 let lastFocus;
@@ -37,11 +39,12 @@ function boot() {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#160805');
   const camera = new THREE.PerspectiveCamera(32, 1, .04, 1400);
   const car = createCar(); scene.add(car.group);
-  const world = createWorld(); world.group.visible = false; scene.add(world.group);
+  const world = createWorld(touch); world.group.visible = false; scene.add(world.group);
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 0); scene.add(hemi);
   const key = new THREE.DirectionalLight(0xffffff, 0); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .02;
   scene.add(key, key.target);
+  const beam = new THREE.SpotLight(0xfff2dc, 0, 75, .52, .7, 1.1); beam.position.set(2.1, .75, 0); beam.target.position.set(16, -.6, 0); car.group.add(beam, beam.target);
   const shadowSize = (k) => { const c = key.shadow.camera; c.left = c.bottom = -k; c.right = c.top = k; c.near = 1; c.far = 160; c.updateProjectionMatrix(); };
 
   // Studio floor: a mirror that fades out, a soft shadow and nothing else
@@ -53,24 +56,41 @@ function boot() {
   const mirror = new Reflector(new THREE.CircleGeometry(6, 48), { textureWidth: touch ? 512 : 1024, textureHeight: touch ? 512 : 1024, shader: fadeShader, multisample: 4 });
   mirror.material.transparent = true; mirror.material.depthWrite = false; mirror.rotation.x = -Math.PI / 2; mirror.position.y = .002; studio.add(mirror);
   const catcher = new THREE.Mesh(new THREE.CircleGeometry(20, 48), new THREE.ShadowMaterial({ opacity: .3 })); catcher.rotation.x = -Math.PI / 2; catcher.position.y = .004; catcher.receiveShadow = true; studio.add(catcher);
+  // The showroom: my name wraps the wall, and a ring of light marks the turntable
+  const wallMat = (() => {
+    const c = document.createElement('canvas'); c.width = touch ? 2048 : 4096; c.height = c.width / 8; const x = c.getContext('2d'), tx = new THREE.CanvasTexture(c);
+    const draw = () => { x.clearRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; x.font = `800 ${c.height * .86}px Archivo, Arial, sans-serif`; x.textBaseline = 'middle'; const w = x.measureText('PRAKHAR BHARDWAJ').width; x.save(); x.scale(c.width * .94 / w, 1); x.fillText('PRAKHAR BHARDWAJ', 0, c.height * .54); x.restore(); tx.needsUpdate = true; };
+    draw(); document.fonts?.load('800 80px Archivo').then(draw); tx.wrapS = THREE.RepeatWrapping; tx.repeat.x = -2; tx.offset.x = .53; tx.anisotropy = 8; tx.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map: tx, transparent: true, side: THREE.BackSide, opacity: 0, toneMapped: false, depthWrite: false });
+  })();
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 3.5, 96, 1, true), wallMat); wall.position.y = 1.95; wall.renderOrder = -2; studio.add(wall);
+  const haloMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
+  const halo = new THREE.Mesh(new THREE.RingGeometry(3.12, 3.17, 128), haloMat); halo.rotation.x = -Math.PI / 2; halo.position.y = .01; studio.add(halo);
+  const ticks = new THREE.InstancedMesh(new THREE.PlaneGeometry(.16, .014).rotateX(-Math.PI / 2), haloMat, 72); { const o = new THREE.Object3D(); for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2; o.position.set(Math.cos(a) * 3.32, .01, Math.sin(a) * 3.32); o.rotation.y = -a; o.scale.x = i % 6 ? 1 : 2; o.updateMatrix(); ticks.setMatrixAt(i, o.matrix); } } studio.add(ticks);
   const blob = (() => {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); x.filter = 'blur(22px)'; x.fillStyle = '#000'; x.beginPath(); x.roundRect(62, 56, 388, 144, 50); x.fill();
     const m = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 3.1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: .62, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .02; return m;
   })(); car.group.add(blob);
 
   /* ---------- paint ---------- */
+  const play = createPlay(world, { say: (m, s) => toast(m, s), sound, onWord() {
+    if (PAINTS.length < 6) { PAINTS.push(SECRET); addPaint(SECRET, 5); } paint(5); sound.ding(9); toast('That’s my name. You’ve unlocked a secret paint.', 7);
+  } });
+  if (play.found.size === 7) PAINTS.push(SECRET);
+  let nightGoal = 0, night = 0;
   let pal = PAINTS[0], env, lit = 0, litGoal = 0;
-  const night = new THREE.Color('#160805'), bgGoal = new THREE.Color();
+  const dark = new THREE.Color('#160805'), moon = new THREE.Color('#8fa4ff'); let nightSet = null; const bgGoal = new THREE.Color();
   function paint(i) {
-    pal = PAINTS[i]; car.setPaint(pal.paint, pal.accent); world.setPalette(pal); bgGoal.set(pal.bg);
+    if (!PAINTS[i]) i = 0;
+    pal = PAINTS[i]; car.setPaint(pal.paint, pal.accent, pal.flip); world.setPalette(pal); play.setPalette(pal); wallMat.color.set(pal.sky).lerp(new THREE.Color('#fff'), .3); store.set('paint', i); bgGoal.set(pal.bg);
     env?.dispose(); env = studioEnv(renderer, pal.bg); scene.environment = env;
     hemi.color.set(pal.sky); hemi.groundColor.set(pal.ground);
     for (const [k, v] of [['--ink', pal.ink], ['--world', pal.bg], ['--accent', pal.accent], ['--on-accent', pal.on]]) root.style.setProperty(k, v);
     $$('#paints button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
-    if (scene.fog) scene.fog.color.set(pal.bg);
+    if (scene.fog) scene.fog.color.copy(world.horizon);
     drawScreens();
   }
-  PAINTS.forEach((p, i) => { const b = document.createElement('button'); b.ariaLabel = b.title = p.name; b.innerHTML = `<i style="background:${p.paint}"></i>`; b.onclick = () => { paint(i); sound.click(); }; $('#paints').append(b); });
+  const addPaint = (p, i) => { const b = document.createElement('button'); b.ariaLabel = b.title = p.name; b.innerHTML = `<i style="background:${p.flip ? 'conic-gradient(#1f9a6a,#2b52d8,#8a2bd6,#1f9a6a)' : p.paint}"></i>`; b.onclick = () => { paint(i); sound.click(); }; $('#paints').append(b); }; PAINTS.forEach(addPaint);
 
   function drawScreens(kmh = 0) {
     const F = (w, s) => `${w} ${s}px Archivo, Arial, sans-serif`;
@@ -181,25 +201,27 @@ function boot() {
   }
 
   /* ---------- driving ---------- */
-  const D = { x: 0, z: 0, h: 0, v: 0, s: 0, side: 0, steer: 0, auto: false, inside: false, hold: null, seen: new Set(), roll: 0, dip: 0, gaze: 0 };
+  const D = { x: 0, z: 0, h: 0, v: 0, s: 0, side: 0, steer: 0, auto: false, inside: false, hold: null, seen: new Set(), told: new Set(), roll: 0, dip: 0, gaze: 0, y: 0, vy: 0, m: 0, air: 0, pitch: 0, slide: 0, locked: false, rough: false };
   const keys = {}; const fwd = V3(1, 0, 0); let closed = null, named = null, camYaw = 0;
   const veil = (f) => { $('#fade').classList.add('on'); setTimeout(() => { f(); setTimeout(() => $('#fade').classList.remove('on'), 90); }, calm ? 0 : 400); };
   const wrap = (d) => ((d % world.L) + world.L * 1.5) % world.L - world.L / 2;
-  function putCar(s) { const p = world.at(s, -2.6); Object.assign(D, { x: p.x, z: p.z, h: world.headingAt(s), s, side: -2.6, v: 0, steer: 0, hold: null }); camYaw = D.h; camera.position.set(p.x, 3, p.z); D.snap = true; }
+  function putCar(s) { const p = world.at(s, -2.6); Object.assign(D, { x: p.x, z: p.z, h: world.headingAt(s), s, side: -2.6, v: 0, steer: 0, hold: null, m: world.headingAt(s), y: 0, vy: 0, air: 0, pitch: 0, slide: 0 }); play.jumped(); camYaw = D.h; camera.position.set(p.x, 3, p.z); D.snap = true; }
+  const insideShadows = (on) => [car.cabin, car.engine].forEach((g) => g.traverse((o) => { if (o.isMesh) o.castShadow = on; })); // hidden by the body on the road
+  let hintT;
   function startDrive() {
     if (view === 'drive') return;
     sound.start(); panel(null); goal.doorR = goal.doorL = goal.bonnet = goal.deck = 0;
     setTimeout(() => veil(() => {
-      Object.assign(car.state, goal); move = null; later.length = 0; setView('drive'); studio.visible = false; world.group.visible = true;
-      scene.fog = new THREE.Fog(pal.bg, 70, 620); shadowSize(26); D.seen.clear(); D.inside = false; setAuto(touch); putCar(world.stops[0].s - 95);
-      hemi.intensity = 1.5; renderer.shadowMap.needsUpdate = true;
-      toast(touch ? 'It’s driving itself. Turn off Autopilot to take the wheel.' : 'Hold W or ↑ to go, A and D or ← → to steer, Space to brake', 7);
+      Object.assign(car.state, goal); move = null; later.length = 0; setView('drive'); insideShadows(false); studio.visible = false; world.group.visible = true;
+      scene.fog = new THREE.Fog(pal.bg, 70, 620); scene.fog.color.copy(world.horizon); shadowSize(26); D.seen.clear(); D.inside = false; setAuto(touch); putCar(world.S.START - 24); renderer.shadowMap.needsUpdate = true;
+      toast(touch ? 'It’s driving itself. Turn off Autopilot to take the wheel.' : 'W or ↑ to go, S to brake, A and D or ← → to steer. Hold Space in a corner to drift.', 7);
+      if (!touch && play.found.size < 7) hintT = setTimeout(() => view === 'drive' && !D.auto && toast('Seven letters are hidden on this road. Find them all for a secret paint.', 6), 14000);
     }), calm ? 0 : 900);
   }
   function leaveDrive(name = 'outside') {
-    sound.stop();
+    sound.stop(); clearTimeout(hintT);
     veil(() => {
-      panel(null); studio.visible = true; world.group.visible = false; scene.fog = null; shadowSize(4.2); hemi.intensity = 0; off.x = off.y = 0;
+      panel(null); insideShadows(true); studio.visible = true; world.group.visible = false; scene.fog = null; shadowSize(4.2); hemi.intensity = 0; beam.intensity = 0; off.x = off.y = 0;
       car.group.position.set(0, 0, 0); car.group.rotation.set(0, 0, 0); D.v = 0; D.steer = 0; car.wheels.forEach((w) => { w.hub.rotation.y = w.s < 0 ? Math.PI : 0; }); car.steer.rotation.x = 0;
       setView('outside'); yaw = gYaw = V.outside.yaw; pitch = gPitch = V.outside.pitch; zoom = 1; const p = viewPose('outside', yaw, pitch); camera.position.copy(p.pos); ct.copy(p.at); camera.fov = p.fov;
       if (name !== 'outside') go(name);
@@ -217,8 +239,8 @@ function boot() {
   const me = $('#map .me');
 
   function drive(dt) {
-    let gas = keys.gas ? 1 : 0, brake = keys.brake ? 1 : 0, st = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-    if (D.auto && (gas || brake || st) && !D.hold) { setAuto(false); toast('You have the wheel'); }
+    let gas = keys.gas ? 1 : 0, brake = keys.brake ? 1 : 0, st = (keys.left ? 1 : 0) - (keys.right ? 1 : 0), hand = keys.hand ? 1 : 0;
+    if (D.auto && (gas || brake || st || hand) && !D.hold) { setAuto(false); toast('You have the wheel'); }
     const slope = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     let target = null;
     if (D.auto) {
@@ -232,26 +254,35 @@ function boot() {
     } else {
       const max = .5 / (1 + D.v * .19); D.steer += (st * max - D.steer) * Math.min(1, dt * (st ? 5 : 8));
       const e = slope(world.headingAt(D.s + D.v * .35) - D.h); // a light hand from the road
-      if (Math.abs(e) < 1.1 && D.v > 3) D.h += e * dt * (st ? .5 : 1.9);
+      if (Math.abs(e) < 1.1 && D.v > 3 && !hand && !D.air && D.slide < .12) D.h += e * dt * (st ? .5 : 1.9);
     }
-    const rough = Math.abs(D.side) > world.half + .6;
-    D.v += (gas * (15 - D.v * .19) - (brake ? 24 * brake : 0) - .35 - D.v * .035 - (rough ? D.v * .85 : 0)) * dt;
+    const rough = D.rough = Math.abs(D.side) > world.half + .6; if (D.auto) hand = 0; const drifting = hand && D.v > 7; D.locked = !!hand && D.v > 5 && !st;
+    if (D.air) gas = brake = hand = 0;
+    D.v += (gas * (15 - D.v * .19) - (brake ? 24 * brake : 0) - (hand ? (st ? 4 : 11) : 0) - .35 - D.v * .035 - (rough ? D.v * .85 : 0)) * dt;
     if (D.v < 0) D.v = keys.brake && !D.auto ? Math.max(-5, D.v + 18 * dt) : 0;
-    D.h += D.v * Math.tan(D.steer) / 2.72 * dt; D.x += Math.cos(D.h) * D.v * dt; D.z -= Math.sin(D.h) * D.v * dt;
+    if (!D.air) D.h += D.v * Math.tan(D.steer) / 2.72 * dt * (drifting ? 2.1 : 1);
+    // the car keeps going where it was going; the tyres pull that round to where it points
+    let slip = slope(D.h - D.m); if (Math.abs(slip) > .95) { slip = Math.sign(slip) * .95; D.h = D.m + slip; }
+    D.m += slip * (D.auto ? 1 : D.air ? 0 : Math.min(1, dt * (drifting ? 1.2 : Math.abs(slip) > .14 && gas ? 2.6 : 9))); D.slide = Math.abs(slope(D.h - D.m)); D.v -= Math.sin(D.slide) * Math.abs(D.v) * .5 * dt;
+    D.x += Math.cos(D.m) * D.v * dt; D.z -= Math.sin(D.m) * D.v * dt;
     const q = world.locate(D.x, D.z, D.s); D.s = q.s; D.side = q.side;
+    if (world.S.inTunnel(D.s) && Math.abs(D.side) > world.half + .35) { const k = Math.sign(D.side) * (world.half + .3), p = world.at(D.s, k); D.x = p.x; D.z = p.z; D.side = k; D.v *= 1 - Math.min(.9, dt * 1.5); D.m = D.h; }
+    const gy = play.groundAt(D.s, D.side); // ramps
+    if (D.y > gy + .08) { D.air += dt; D.vy -= 15 * dt; D.y += D.vy * dt; if (D.y <= gy) { D.y = gy; D.vy = 0; D.dip -= .03; sound.thunk(); play.landed(D.air); D.air = 0; } } else { const up = Math.min(gy - D.y, 9 * dt); D.vy = D.air ? 0 : Math.max(0, up / dt); D.y = Math.max(0, D.y + up); D.air = 0; }
+    D.pitch += ((D.air ? Math.atan2(D.vy, D.v + 6) * .7 : gy > 0 ? .167 : 0) - D.pitch) * Math.min(1, dt * (D.air ? 3 : 12));
     if (Math.abs(D.side) > 34) { const s = D.s; veil(() => putCar(s)); toast('Back on the road'); D.side = 0; }
 
-    car.group.position.set(D.x, rough && D.v > 3 ? Math.sin(performance.now() / 28) * .012 : 0, D.z);
+    car.group.position.set(D.x, D.y + (rough && D.v > 3 ? Math.sin(performance.now() / 28) * .012 : 0), D.z);
     D.roll += (THREE.MathUtils.clamp(D.steer * D.v * D.v * .0011, -.03, .03) - D.roll) * Math.min(1, dt * 6); D.dip += ((gas * .010 - (brake && D.v > .5 ? .016 : 0)) - D.dip) * Math.min(1, dt * 5);
-    car.group.rotation.set(D.roll, D.h, D.dip, 'YXZ');
+    car.group.rotation.set(D.roll, D.h, D.dip + D.pitch, 'YXZ'); blob.material.opacity = D.y > .1 ? 0 : .65;
     for (const w of car.wheels) { w.spin.rotation.z -= w.s * D.v * dt / w.r; if (w.front) w.hub.rotation.y = (w.s < 0 ? Math.PI : 0) + D.steer; }
-    car.steer.rotation.x = -D.steer * 4.5;
-    car.M.tail.color.set(brake ? 0xff3524 : 0xc81208);
-    const gear = 14, r = Math.min(1, (D.v % gear) / gear * .6 + D.v / 60 + .04); sound.rev(D.v < .5 ? gas * .25 : r, gas);
+    car.steer.rotation.x = -D.steer * 4.5; play.update(dt, D, H * renderer.getPixelRatio());
+    car.M.tail.color.set(brake || hand ? 0xff3524 : 0xc81208);
+    const gear = 14, r = Math.min(1, (D.v % gear) / gear * .6 + D.v / 60 + .04); sound.rev(D.v < .5 ? gas * .25 : r, gas, world.S.inTunnel(D.s));
 
     const here = world.stops.find((o) => Math.abs(wrap(o.s + 6 - D.s)) < 30);
     if (!here) { closed = null; named = null; if (!D.hold && shown) panel(null); }
-    else if (!D.auto) { if (D.v < 13 && shown !== here.id && closed !== here.id) panel(here.id); else if (D.v >= 13 && named !== here.id && !shown) { named = here.id; toast(`${here.name}: slow down to take a look`); } }
+    else if (!D.auto) { if (D.v < 13 && shown !== here.id && closed !== here.id) panel(here.id); else if (D.v >= 13 && named !== here.id && !shown && !D.told.has(here.id)) { named = here.id; D.told.add(here.id); toast(`${here.name}: slow down to take a look`); } }
     world.stops.forEach((o) => o.btn.setAttribute('aria-current', o === (here || target)));
     world.update(dt, { pos: car.group.position, s: D.s, v: Math.abs(D.v), holding: D.auto && (target || D.hold)?.id === 'phishguard' }, () => { sound.shutter(); if (!calm) { const f = $('#fade'); f.classList.add('flash'); setTimeout(() => f.classList.remove('flash'), 70); } });
     me.setAttribute('cx', D.x); me.setAttribute('cy', D.z);
@@ -262,9 +293,9 @@ function boot() {
       car.group.updateMatrixWorld(); tmp.copy(V.cockpit.seat); car.group.localToWorld(tmp); camera.position.copy(tmp);
       ct.set(6, tall ? .1 : -.05, .25).applyMatrix4(car.group.matrixWorld); ct.y += .35; camera.fov = tall ? 80 : 66;
     } else {
-      let e = slope(D.h - camYaw); camYaw += e * Math.min(1, dt * 3.4); if (D.snap) camYaw = D.h, D.snap = false;
-      const back = (tall ? 9.5 : 6.9) + D.v * .035, a = camYaw + gYawDrive; camera.position.set(D.x - Math.cos(a) * back, 2.25 + D.v * .012, D.z + Math.sin(a) * back);
-      ct.set(D.x + fwd.x * 5, 1.35, D.z + fwd.z * 5); camera.fov = (tall ? 58 : 46) + D.v * .3;
+      let e = slope(D.m + slope(D.h - D.m) * .35 - camYaw); camYaw += e * Math.min(1, dt * 3.4); if (D.snap) camYaw = D.h, D.snap = false;
+      const back = (tall ? 9.5 : 6.9) + D.v * .035, a = camYaw + gYawDrive; camera.position.set(D.x - Math.cos(a) * back, 2.25 + D.v * .012 + D.y * .6, D.z + Math.sin(a) * back);
+      ct.set(D.x + fwd.x * 5, 1.35 + D.y * .7, D.z + fwd.z * 5); camera.fov = (tall ? 58 : 46) + D.v * .3;
       const w = here && D.v < 9 ? 1 - D.v / 9 : 0; D.gaze += (w - D.gaze) * Math.min(1, dt * 1.6); if (here) D.lookAt = here.look;
       if (D.lookAt && D.gaze > .001) { // turn towards the place you've stopped at
         const n = tmp.copy(D.lookAt).sub(camera.position).normalize(), c = tmp2.copy(ct).sub(camera.position).normalize();
@@ -275,14 +306,16 @@ function boot() {
   let gYawDrive = 0;
 
   /* ---------- input ---------- */
-  const MAP = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  const MAP = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'hand', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
   addEventListener('keydown', (e) => {
     if (root.classList.contains('reading')) return;
     if (e.key === 'Escape' && shown) { closed = shown; if (D.hold) driveOn(); else panel(null); }
     if (view !== 'drive' || e.ctrlKey || e.metaKey) return;
     if (e.code === 'Space' && document.activeElement?.closest?.('button,a')) return;
     if (MAP[e.code]) { if (D.hold && MAP[e.code] === 'gas') { driveOn(); setAuto(false); } keys[MAP[e.code]] = true; e.preventDefault(); }
-    if (e.code === 'KeyC') D.inside = !D.inside;
+    if (e.code === 'KeyC') $('[data-do=camera]').click();
+    if (e.code === 'KeyN' && !e.repeat) $('[data-do=night]').click();
+    if (e.code === 'KeyH' && !e.repeat) sound.horn();
   });
   addEventListener('keyup', (e) => { if (MAP[e.code]) keys[MAP[e.code]] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -304,6 +337,7 @@ function boot() {
     const d = b.dataset.do;
     if (d === 'sound') { const on = sound.toggle(); b.textContent = on ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', on); }
     if (d === 'auto') { b.blur(); if (D.hold) driveOn(); setAuto(!D.auto); if (D.auto) { gYawDrive = 0; if (D.seen.size >= world.stops.length) D.seen.clear(); } }
+    if (d === 'night') { b.blur(); nightGoal = nightGoal ? 0 : 1; b.setAttribute('aria-pressed', !!nightGoal); sound.click(); }
     if (d === 'camera') { b.blur(); D.inside = !D.inside; b.textContent = D.inside ? 'Chase view' : 'Driver’s view'; }
   });
 
@@ -319,15 +353,21 @@ function boot() {
 
   /* ---------- frame ---------- */
   function resize() { W = innerWidth; H = innerHeight; tall = W / H < 1 || W <= 760; camera.aspect = W / H; renderer.setPixelRatio(quality); renderer.setSize(W, H, false); }
-  addEventListener('resize', resize); resize(); shadowSize(4.2); paint(0); document.fonts?.ready.then(() => drawScreens());
+  addEventListener('resize', () => { resize(); renderer.render(scene, camera); }); resize(); shadowSize(4.2); paint(store.get('paint', 0)); document.fonts?.ready.then(() => drawScreens());
   car.lights(false); scene.environmentIntensity = 0;
   { const p = viewPose('locked', yaw, pitch); camera.position.copy(p.pos); ct.copy(p.at); }
-  let last = performance.now(), slow = 0, frames = 0, screenT = 0;
+  let last = performance.now(), took = 0, frames = 0, screenT = 0, cuts = 0, heavy = 0;
+  function ease_off(avg) { if (window.debug) return; // drop sharpness first, then shadows and the floor reflection
+    if (quality > .8) { quality = Math.max(.8, quality - (avg > .06 ? .6 : .25)); resize(); } else if (cuts < 1 && avg > .027) { cuts = 1; key.castShadow = false; mirror.material.visible = false; } else if (cuts < 2 && avg > .05) { cuts = 2; quality = .55; resize(); } else if (cuts < 3 && avg > .09) { cuts = 3; toast('The 3D is heavy for this computer. The text version has everything too.', 8); }
+  }
   const ease = (t) => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
   function step(dt) {
     for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) later.splice(i, 1)[0].f();
     lit += (litGoal - lit) * Math.min(1, dt * (calm ? 60 : 2.6));
-    scene.background.copy(night).lerp(bgGoal, lit); scene.environmentIntensity = .22 + lit * .83; key.intensity = lit * (view === 'drive' ? 2.2 : 1.1); catcher.material.opacity = .28 * lit; blob.material.opacity = .25 + .4 * lit;
+    const driving = view === 'drive', was = night; night += Math.sign(nightGoal - night) * Math.min(Math.abs(nightGoal - night), dt / (calm ? .01 : 1.8));
+    if (night !== was || driving !== nightSet) { nightSet = driving; world.setNight(night); play.setNight(night); if (scene.fog) scene.fog.color.copy(world.horizon); key.color.set(0xffffff).lerp(moon, driving ? night : 0); }
+    const nk = driving ? night : 0; if (driving) { hemi.intensity = 1.5 - 1.22 * nk; beam.intensity = nk * 260; }
+    scene.background.copy(dark).lerp(bgGoal, lit); scene.environmentIntensity = (.22 + lit * .83) * (1 - .72 * nk); key.intensity = lit * (driving ? 2.2 - 1.75 * nk : 1.1); wallMat.opacity = lit * .42; haloMat.opacity = lit * .8; catcher.material.opacity = .28 * lit; if (!driving) blob.material.opacity = .25 + .4 * lit;
     for (const k in goal) { const d = goal[k] - car.state[k]; car.state[k] += Math.sign(d) * Math.min(Math.abs(d), dt * (.12 + Math.min(1, Math.abs(d) * 3.4)) * 1.5); if (calm) car.state[k] = goal[k]; }
     car.pose();
     car.cylinders.forEach((c, i) => { const on = view === 'engine' && i === cylOn; c.mat.emissiveIntensity += ((on ? .75 : 0) - c.mat.emissiveIntensity) * Math.min(1, dt * 9); c.group.position.y += (c.y + (on ? .07 : 0) - c.group.position.y) * Math.min(1, dt * 9); });
@@ -361,9 +401,14 @@ function boot() {
   function frame(now) {
     requestAnimationFrame(frame);
     const raw = (now - last) / 1000; last = now; if (root.classList.contains('reading')) return;
-    step(Math.min(.05, raw)); placeSpots(); renderer.render(scene, camera);
-    if (raw < .2 && ++frames > 60 && (slow = slow * .97 + raw * .03) > .027 && quality > .8) { quality = Math.max(.8, quality - .25); frames = 0; slow = .016; resize(); }
+    // slow computers take several small steps per picture, so nothing plays in slow motion
+    if (heavy) { ease_off(heavy); heavy = 0; } // before drawing, because resizing clears the picture
+    let left = Math.max(.0001, Math.min(.3, raw)); while (left > 0) { const d = Math.min(.05, left); step(d); left -= d; if (left < 1e-6) break; }
+    placeSpots(); renderer.render(scene, camera);
+    if (raw > 1 || document.hidden) return; // the tab was away
+    took += raw; if (++frames >= 24 && took > 1 || took > 3) { const avg = took / frames; frames = took = 0; if (avg > .0205) heavy = avg; }
   }
+  if (location.search === '?debug') window.debug = { car, world, play, D, scene, camera, renderer, step(s) { for (let i = 0; i < s * 30; i++) step(1 / 30); placeSpots(); renderer.render(scene, camera); }, pause() { frame = () => {}; }, go, setNight: (n) => { nightGoal = n; }, view: () => view, spot: (s, side = -2.6) => { putCar(s); if (side !== -2.6) { const p = world.at(s, side); D.x = p.x; D.z = p.z; } } };
   step(.001); renderer.compile(scene, camera); requestAnimationFrame(frame);
   const u = $('#unlock'); u.disabled = false; $('span', u).textContent = 'Unlock the car';
     const want = location.hash.slice(1);

@@ -24,12 +24,12 @@
 
 <div id="intro">
   <h1>Prakhar Bhardwaj</h1>
-  <p>AI and Python developer. My portfolio is a car, and it’s yours to try.</p>
+  <p>AI and Python developer. See my projects in the showroom, or drive out to each one.</p>
   <button id="unlock" class="fob" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11V8a6 6 0 0 1 11.500-2.400M5 11h14v9H5z" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"/></svg>
     <span>Getting it ready</span>
   </button>
-  <button class="plain" data-do="text">Read it as text instead</button>
+  <p class="else"><button id="jump" class="plain" disabled>Go straight to my projects</button> <button class="plain" data-do="text">Read it as text</button></p>
 </div>
 
 <header id="top">
@@ -43,10 +43,11 @@
 
 <nav id="dock" aria-label="Parts of the car">
   <button data-go="outside">Outside</button>
+  <button data-go="projects" class="hot">Projects<small>See them all</small></button>
   <button data-go="cockpit">Cockpit<small>About me</small></button>
   <button data-go="engine">Engine<small>Skills</small></button>
   <button data-go="boot">Boot<small>Experience</small></button>
-  <button data-go="drive" class="hot">Drive<small>Projects</small></button>
+  <button data-go="drive" class="hot">Drive<small>Visit each one</small></button>
 </nav>
 
 <div id="drive-ui">
@@ -54,6 +55,7 @@
     <svg id="map" aria-hidden="true"></svg>
     <div id="stops" role="group" aria-label="Go to a project"></div>
   </div>
+  <p id="next"></p>
   <p id="speed"><b>0</b> km/h</p>
   <div id="game"><p id="letters" role="img"></p><p id="lap"></p></div>
   <div class="modes">
@@ -74,37 +76,13 @@
 
 <main id="text">
   <button class="back" data-do="car">Back to the car</button>
+  <p class="title">Prakhar Bhardwaj</p>
   <section data-panel="about">
     <h2>About me</h2>
     <p class="lead">I build AI tools that run on your own computer, without sending your files anywhere.</p>
     <p>I’m a third-year computer science student. I’ve built a video editor you direct in plain English, a phishing detector, a contract checker and a webcam exam monitor, and I’ve worked as a full-stack intern.</p>
     <p>I’m looking for an AI or Python internship.</p>
     <p class="links"><a class="btn" href="mailto:pra001khar@gmail.com">Email me</a> <a href="assets/Prakhar-Bhardwaj-Resume.pdf">Resume (PDF)</a></p>
-  </section>
-  <section data-panel="education">
-    <h2>Education</h2>
-    <p class="lead">B.Tech in Computer Science and Engineering</p>
-    <p>BML Munjal University, 2024 to 2028.</p>
-    <p class="figure"><b>7.97</b> CGPA</p>
-  </section>
-  <section data-panel="skills">
-    <h2>Six cylinders, six kinds of skill</h2>
-    <dl>
-      <div data-cyl="0"><dt>Languages</dt><dd>Python, JavaScript, TypeScript, Java, C, SQL</dd></div>
-      <div data-cyl="1"><dt>Machine learning</dt><dd>Scikit-learn, Pandas, NumPy, NLP, TF-IDF, feature engineering, model evaluation</dd></div>
-      <div data-cyl="2"><dt>Computer vision</dt><dd>OpenCV, MediaPipe, YOLOv8</dd></div>
-      <div data-cyl="3"><dt>Generative AI</dt><dd>Ollama (local LLMs), Faster-Whisper, prompt engineering</dd></div>
-      <div data-cyl="4"><dt>Backend and web</dt><dd>FastAPI, REST APIs, Node.js, Express, React, Tailwind CSS, Streamlit</dd></div>
-      <div data-cyl="5"><dt>Tools and databases</dt><dd>Git, GitHub, Pytest, FFmpeg, Docker, MySQL, MongoDB</dd></div>
-    </dl>
-  </section>
-  <section data-panel="experience">
-    <h2>Experience</h2>
-    <p class="lead">Full Stack Developer Intern, VentureX</p>
-    <p class="soft">June to August 2026</p>
-    <p>I worked in a team on LearnFlow, a learning management system for students, teachers, parents and admins. I built student-facing pages and reusable interface components, and connected the Student module to the backend’s REST APIs.</p>
-    <p class="soft">React, TypeScript, Tailwind CSS, Vite</p>
-    <p class="links"><a class="btn" href="assets/Prakhar-Bhardwaj-Resume.pdf">Open my resume</a> <a href="https://github.com/001PrakharBhardwaj/LearnFlow_LMS">LearnFlow on GitHub</a></p>
   </section>
   <section data-panel="cineva">
     <h2>Cineva</h2>
@@ -151,6 +129,31 @@
       <div><dt><a href="https://github.com/001PrakharBhardwaj/Airport-Management-System">Airport Management System</a></dt><dd>A web project in JavaScript.</dd></div>
       <div><dt>Android apps</dt><dd>A <a href="https://github.com/001PrakharBhardwaj/Media-Player-App-Mobile-App-Development-Project-">media player</a>, a <a href="https://github.com/001PrakharBhardwaj/Gallery-App-Mobile-App-Development-Project-">gallery</a> and a <a href="https://github.com/001PrakharBhardwaj/Currency-Converter-App-Mobile-DevelopmentProject-">currency converter</a>. Java.</dd></div>
     </dl>
+  </section>
+  <section data-panel="experience">
+    <h2>Experience</h2>
+    <p class="lead">Full Stack Developer Intern, VentureX</p>
+    <p class="soft">June to August 2026</p>
+    <p>I worked in a team on LearnFlow, a learning management system for students, teachers, parents and admins. I built student-facing pages and reusable interface components, and connected the Student module to the backend’s REST APIs.</p>
+    <p class="soft">React, TypeScript, Tailwind CSS, Vite</p>
+    <p class="links"><a class="btn" href="assets/Prakhar-Bhardwaj-Resume.pdf">Open my resume</a> <a href="https://github.com/001PrakharBhardwaj/LearnFlow_LMS">LearnFlow on GitHub</a></p>
+  </section>
+  <section data-panel="skills">
+    <h2>Six cylinders, six kinds of skill</h2>
+    <dl>
+      <div data-cyl="0"><dt>Languages</dt><dd>Python, JavaScript, TypeScript, Java, C, SQL</dd></div>
+      <div data-cyl="1"><dt>Machine learning</dt><dd>Scikit-learn, Pandas, NumPy, NLP, TF-IDF, feature engineering, model evaluation</dd></div>
+      <div data-cyl="2"><dt>Computer vision</dt><dd>OpenCV, MediaPipe, YOLOv8</dd></div>
+      <div data-cyl="3"><dt>Generative AI</dt><dd>Ollama (local LLMs), Faster-Whisper, prompt engineering</dd></div>
+      <div data-cyl="4"><dt>Backend and web</dt><dd>FastAPI, REST APIs, Node.js, Express, React, Tailwind CSS, Streamlit</dd></div>
+      <div data-cyl="5"><dt>Tools and databases</dt><dd>Git, GitHub, Pytest, FFmpeg, Docker, MySQL, MongoDB</dd></div>
+    </dl>
+  </section>
+  <section data-panel="education">
+    <h2>Education</h2>
+    <p class="lead">B.Tech in Computer Science and Engineering</p>
+    <p>BML Munjal University, 2024 to 2028.</p>
+    <p class="figure"><b>7.97</b> CGPA</p>
   </section>
   <section data-panel="contact">
     <h2>The passenger seat is free</h2>

@@ -68,11 +68,11 @@ export function createPlay(world, hooks) { // hooks: say(text, seconds), sound, 
   const best = document.querySelector('#lap'), bar = document.querySelector('#letters'); bar.innerHTML = [...WORD].map((c) => `<span>${c}</span>`).join('');
   const showLetters = () => { [...bar.children].forEach((e, i) => e.classList.toggle('got', found.has(i))); bar.setAttribute('aria-label', `${found.size} of 7 letters found`); }; showLetters();
   let shown = '';
-  const showLap = (extra) => { const s = extra || (lap.on ? `Lap <b>${clockText(lap.t)}</b>` : 'Lap <b>0:00.0</b>') + (lap.best ? ` Best ${clockText(lap.best)}` : ''); if (s !== shown) best.innerHTML = shown = s; }; showLap();
+  const showLap = (extra) => { const s = extra || (lap.on ? `Lap <b>${clockText(lap.t)}</b>` + (lap.best ? ` Best ${clockText(lap.best)}` : '') : ''); if (s !== shown) best.innerHTML = shown = s; }; showLap();
 
   return {
     groundAt, lap, found, ramps, letters, cones,
-    setPalette(p) { edge.color.set(p.accent); smokeMat.uniforms.c.value.set('#ffffff').lerp(new THREE.Color(p.sky), .35); },
+    setPalette(p) { edge.color.set(p.accent); smokeMat.uniforms.c.value.set('#ffffff').lerp(new THREE.Color(p.w.haze), .35); },
     setNight(k) { face.emissiveIntensity = .35 + k * .6; smokeMat.uniforms.c.value.multiplyScalar(1); },
     jumped() { prev = null; lap.on = false; drift = 0; lastWheel[0] = lastWheel[1] = null; showLap(); },
     landed(t) { if (t > .45) hooks.say(`${t.toFixed(1)} seconds in the air`, 2.2); },

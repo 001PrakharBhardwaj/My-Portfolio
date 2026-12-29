@@ -1,11 +1,12 @@
 # Prakhar Bhardwaj: portfolio
 
-My portfolio is a 3D sports car. Unlock it, sit inside, open the engine, and drive a road where each project is a place.
+My portfolio is a showroom with a 3D sports car in it. My projects hang on the walls. Unlock the car, sit inside, open the engine, and drive a road where each project is a place.
 
+- **Projects:** all of them in one list, or click a screen on the wall
 - **Cockpit:** about me and education
 - **Engine:** six cylinders, one for each group of skills
 - **Boot:** experience and resume
-- **Drive:** Cineva, PhishGuard, CIRD, AI Proctoring and more
+- **Drive:** visit Cineva, PhishGuard, CIRD, AI Proctoring and more by road
 
 There is also a text version, which appears on its own if a device can't run 3D.
 
@@ -27,11 +28,14 @@ Plain HTML, CSS and JavaScript with [Three.js](https://threejs.org), and no buil
 | --- | --- |
 | `index.html` | The page and all the text |
 | `js/car.js` | The car |
+| `js/studio.js` | The showroom and its project wall |
+| `js/posters.js` | One picture for each project, used on the wall and in the panels |
 | `js/world.js` | The road and the project stops |
+| `js/things.js` | Trees, hills, clouds and parked cars |
 | `js/scenery.js` | Town, lake, tunnel, wind turbines, balloons and night lights |
 | `js/play.js` | Letters, ramps, cones, drifting and lap times |
 | `js/main.js` | Camera, controls and driving |
 | `js/sound.js` | Engine, doors and other sounds |
-| `js/env.js` | Studio reflections |
+| `js/env.js` | What the paint reflects, indoors and out |
 
 Adding `?debug` to the address exposes a `debug` object in the console for testing.

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { Reflector } from 'three/addons/objects/Reflector.js';
 import { createCar } from './car.js';
 import { createWorld } from './world.js';
-import { studioEnv } from './env.js';
+import { createStudio } from './studio.js';
+import { studioEnv, skyEnv } from './env.js';
+import { poster, TITLES } from './posters.js';
 import { sound } from './sound.js';
 import { createPlay, store } from './play.js';
 
@@ -11,14 +12,15 @@ const root = document.documentElement, body = document.body;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch = matchMedia('(pointer: coarse)').matches;
 
+// bg colours the studio and the controls; w is the weather and the countryside that go with each paint
 const PAINTS = [
-  { name: 'Vermilion', paint: '#d41602', accent: '#d81e05', bg: '#f0906a', sky: '#f7c39a', ground: '#e2714c', hill: '#c04e34', tree: '#8d2b20', road: '#5b2a26', sun: '#fff0c9', ink: '#2b0a05', on: '#fff' },
-  { name: 'Marigold', paint: '#f2a200', accent: '#f2a200', bg: '#f8d36f', sky: '#fcebb4', ground: '#e9b43c', hill: '#c98a1f', tree: '#7d5512', road: '#4d3d26', sun: '#ffffff', ink: '#2a1c03', on: '#2a1c03' },
-  { name: 'Ultramarine', paint: '#0b2bc0', accent: '#2146e6', bg: '#93b9f5', sky: '#d3e3ff', ground: '#6d98e4', hill: '#4470c8', tree: '#1f3f93', road: '#2b3558', sun: '#ffffff', ink: '#081238', on: '#fff' },
-  { name: 'Pearl', paint: '#efeee9', accent: '#e0447c', bg: '#eba9c0', sky: '#f9dbe4', ground: '#d9849f', hill: '#b85f80', tree: '#7d2f50', road: '#54293c', sun: '#ffffff', ink: '#330c1d', on: '#fff' },
-  { name: 'Black', paint: '#08080a', accent: '#c21807', bg: '#d2452e', sky: '#f08a5d', ground: '#b23320', hill: '#8a2114', tree: '#4d0f0a', road: '#2c1210', sun: '#ffd9a0', ink: '#230604', on: '#fff' },
+  { name: 'Vermilion', paint: '#c80f02', accent: '#d81e05', bg: '#e2683f', ink: '#2b0a05', on: '#fff', w: { sky: '#4f95c4', haze: '#ffdcb0', ground: '#93a14c', dry: '#cdb163', hill: '#6d8c4f', far: '#8fa0b0', trees: ['#3f6d3a', '#64853a', '#c4762e'], sun: '#fff3d6', light: '#ffe3ba' } },
+  { name: 'Marigold', paint: '#f09a00', accent: '#f2a200', bg: '#eab23c', ink: '#2a1c03', on: '#2a1c03', w: { sky: '#6fa8c8', haze: '#ffe2a0', ground: '#c9a844', dry: '#e6c765', hill: '#a39245', far: '#b09f8a', trees: ['#77852f', '#d08a24', '#b8571f'], sun: '#fff0c4', light: '#ffdc9c' } },
+  { name: 'Ultramarine', paint: '#0a26b8', accent: '#2146e6', bg: '#5d8fe6', ink: '#081238', on: '#fff', w: { sky: '#2478cf', haze: '#d9ecf8', ground: '#6fa84c', dry: '#a3bd62', hill: '#4f8f56', far: '#7f9fc0', trees: ['#2c6f42', '#3f8a49', '#5e9a45'], sun: '#ffffff', light: '#fff6e6' } },
+  { name: 'Pearl', paint: '#e9e6df', accent: '#d8336e', bg: '#dc87a5', ink: '#330c1d', on: '#fff', w: { sky: '#7dbbe4', haze: '#fdeaea', ground: '#8dba67', dry: '#b9cf83', hill: '#7fae72', far: '#a5afc9', trees: ['#f0a4c0', '#e884aa', '#5f9854'], sun: '#ffffff', light: '#fff1ec' } },
+  { name: 'Black', paint: '#060608', accent: '#c21807', bg: '#a8402c', ink: '#230604', on: '#fff', w: { sky: '#3c3f7d', haze: '#ff9f6b', ground: '#7d7a48', dry: '#a98a52', hill: '#5c5a55', far: '#6e5474', trees: ['#35503a', '#4b5a38', '#7a4a34'], sun: '#ffd28a', light: '#ffc08a' } },
 ];
-const SECRET = { name: 'Beetle wing, your reward', flip: true, paint: '#1f7a5a', accent: '#7a2bd6', bg: '#a9a2ea', sky: '#e3dcff', ground: '#6f66c9', hill: '#4c43a6', tree: '#2a2170', road: '#2a2648', sun: '#ffffff', ink: '#160f3a', on: '#fff' };
+const SECRET = { name: 'Beetle wing, your reward', flip: true, paint: '#1f7a5a', accent: '#7a2bd6', bg: '#8579dc', ink: '#160f3a', on: '#fff', w: { sky: '#3f3aa6', haze: '#e6c4f2', ground: '#4f9584', dry: '#7fb59a', hill: '#4a6f9a', far: '#7a6fbe', trees: ['#2f7a78', '#6a4fb0', '#b05fae'], sun: '#fff0ff', light: '#f4dcff' } };
 
 /* ---------- text version works with or without the car ---------- */
 let lastFocus;
@@ -36,7 +38,7 @@ function boot() {
   let quality = Math.min(devicePixelRatio, touch ? 1.6 : 1.8);
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#160805');
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#0d0403');
   const camera = new THREE.PerspectiveCamera(32, 1, .04, 1400);
   const car = createCar(); scene.add(car.group);
   const world = createWorld(touch); world.group.visible = false; scene.add(world.group);
@@ -45,46 +47,30 @@ function boot() {
   const key = new THREE.DirectionalLight(0xffffff, 0); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .02;
   scene.add(key, key.target);
   const beam = new THREE.SpotLight(0xfff2dc, 0, 75, .52, .7, 1.1); beam.position.set(2.1, .75, 0); beam.target.position.set(16, -.6, 0); car.group.add(beam, beam.target);
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(4.3, 1.05, 1.9)); hull.position.y = .6; hull.updateMatrixWorld(); // stands in for the car when a click lands behind it
   const shadowSize = (k) => { const c = key.shadow.camera; c.left = c.bottom = -k; c.right = c.top = k; c.near = 1; c.far = 160; c.updateProjectionMatrix(); };
 
-  // Studio floor: a mirror that fades out, a soft shadow and nothing else
-  const studio = new THREE.Group(); scene.add(studio);
-  const fadeShader = { ...Reflector.ReflectorShader, name: 'FadingReflector',
-    vertexShader: Reflector.ReflectorShader.vertexShader.replace('varying vec4 vUv;', 'varying vec4 vUv;varying vec2 vP;').replace('vUv = textureMatrix', 'vP=position.xy;vUv = textureMatrix'),
-    fragmentShader: `uniform vec3 color;uniform sampler2D tDiffuse;varying vec4 vUv;varying vec2 vP;
-      void main(){vec3 c=texture2DProj(tDiffuse,vUv).rgb;float a=.30*(1.-smoothstep(1.2,4.2,length(vP*vec2(.72,1.))));gl_FragColor=vec4(c,a);\n#include <colorspace_fragment>\n}` };
-  const mirror = new Reflector(new THREE.CircleGeometry(6, 48), { textureWidth: touch ? 512 : 1024, textureHeight: touch ? 512 : 1024, shader: fadeShader, multisample: 4 });
-  mirror.material.transparent = true; mirror.material.depthWrite = false; mirror.rotation.x = -Math.PI / 2; mirror.position.y = .002; studio.add(mirror);
-  const catcher = new THREE.Mesh(new THREE.CircleGeometry(20, 48), new THREE.ShadowMaterial({ opacity: .3 })); catcher.rotation.x = -Math.PI / 2; catcher.position.y = .004; catcher.receiveShadow = true; studio.add(catcher);
-  // The showroom: my name wraps the wall, and a ring of light marks the turntable
-  const wallMat = (() => {
-    const c = document.createElement('canvas'); c.width = touch ? 2048 : 4096; c.height = c.width / 8; const x = c.getContext('2d'), tx = new THREE.CanvasTexture(c);
-    const draw = () => { x.clearRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; x.font = `800 ${c.height * .86}px Archivo, Arial, sans-serif`; x.textBaseline = 'middle'; const w = x.measureText('PRAKHAR BHARDWAJ').width; x.save(); x.scale(c.width * .94 / w, 1); x.fillText('PRAKHAR BHARDWAJ', 0, c.height * .54); x.restore(); tx.needsUpdate = true; };
-    draw(); document.fonts?.load('800 80px Archivo').then(draw); tx.wrapS = THREE.RepeatWrapping; tx.repeat.x = -2; tx.offset.x = .53; tx.anisotropy = 8; tx.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshBasicMaterial({ map: tx, transparent: true, side: THREE.BackSide, opacity: 0, toneMapped: false, depthWrite: false });
-  })();
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 3.5, 96, 1, true), wallMat); wall.position.y = 1.95; wall.renderOrder = -2; studio.add(wall);
-  const haloMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
-  const halo = new THREE.Mesh(new THREE.RingGeometry(3.12, 3.17, 128), haloMat); halo.rotation.x = -Math.PI / 2; halo.position.y = .01; studio.add(halo);
-  const ticks = new THREE.InstancedMesh(new THREE.PlaneGeometry(.16, .014).rotateX(-Math.PI / 2), haloMat, 72); { const o = new THREE.Object3D(); for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2; o.position.set(Math.cos(a) * 3.32, .01, Math.sin(a) * 3.32); o.rotation.y = -a; o.scale.x = i % 6 ? 1 : 2; o.updateMatrix(); ticks.setMatrixAt(i, o.matrix); } } studio.add(ticks);
+  const room = createStudio(touch, [car.cabin, car.engine]), studio = room.group, mirror = room.mirror; scene.add(studio);
   const blob = (() => {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); x.filter = 'blur(22px)'; x.fillStyle = '#000'; x.beginPath(); x.roundRect(62, 56, 388, 144, 50); x.fill();
     const m = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 3.1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: .62, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .02; return m;
   })(); car.group.add(blob);
 
   /* ---------- paint ---------- */
+  let view = 'locked';
   const play = createPlay(world, { say: (m, s) => toast(m, s), sound, onWord() {
     if (PAINTS.length < 6) { PAINTS.push(SECRET); addPaint(SECRET, 5); } paint(5); sound.ding(9); toast('That’s my name. You’ve unlocked a secret paint.', 7);
   } });
   if (play.found.size === 7) PAINTS.push(SECRET);
   let nightGoal = 0, night = 0;
   let pal = PAINTS[0], env, lit = 0, litGoal = 0;
-  const dark = new THREE.Color('#160805'), moon = new THREE.Color('#8fa4ff'); let nightSet = null; const bgGoal = new THREE.Color();
+  const moon = new THREE.Color('#8fa4ff'); let nightSet = null;
+  const surround = () => { env?.dispose(); env = view === 'drive' ? skyEnv(renderer, pal.w) : studioEnv(renderer, pal.bg); scene.environment = env; }; // what the paint reflects
   function paint(i) {
     if (!PAINTS[i]) i = 0;
-    pal = PAINTS[i]; car.setPaint(pal.paint, pal.accent, pal.flip); world.setPalette(pal); play.setPalette(pal); wallMat.color.set(pal.sky).lerp(new THREE.Color('#fff'), .3); store.set('paint', i); bgGoal.set(pal.bg);
-    env?.dispose(); env = studioEnv(renderer, pal.bg); scene.environment = env;
-    hemi.color.set(pal.sky); hemi.groundColor.set(pal.ground);
+    pal = PAINTS[i]; car.setPaint(pal.paint, pal.accent, pal.flip); world.setPalette(pal); play.setPalette(pal); room.setPalette(pal.bg); store.set('paint', i);
+    surround();
+    hemi.color.set(pal.w.sky).lerp(new THREE.Color('#fff'), .72); hemi.groundColor.set(pal.w.ground).lerp(new THREE.Color('#a39a8c'), .65);
     for (const [k, v] of [['--ink', pal.ink], ['--world', pal.bg], ['--accent', pal.accent], ['--on-accent', pal.on]]) root.style.setProperty(k, v);
     $$('#paints button').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
     if (scene.fog) scene.fog.color.copy(world.horizon);
@@ -107,7 +93,7 @@ function boot() {
   }
 
   /* ---------- camera ---------- */
-  let view = 'locked', W = 1, H = 1, tall = false;
+  let W = 1, H = 1, tall = false;
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const V = {
     locked: { at: V3(0, .62, 0), r: 6.9, yaw: .30, pitch: .055, fov: 32 },
@@ -131,6 +117,7 @@ function boot() {
 
   function go(name) {
     if (name === 'drive') return startDrive();
+    if (name === 'projects') { if (view === 'outside') return panel('projects'); go('outside'); after(view === 'drive' ? .1 : 1.2, () => view === 'outside' && panel('projects')); return; }
     if (view === 'drive') return leaveDrive(name);
     if (name === view) { if (V[name].panel) panel(V[name].panel); return; }
     const from = view; setView(name);
@@ -154,9 +141,17 @@ function boot() {
 
   /* ---------- panel and small messages ---------- */
   const box = $('#panel'); let shown = null;
+  const openProject = (id) => { sound.click(); const s = room.screens.find((o) => o.id === id); if (view === 'outside' && s) { const d = s.angle + Math.PI - gYaw; gYaw += Math.atan2(Math.sin(d), Math.cos(d)); idle = 0; } // swing round to face its screen
+    panel(id, { label: id === 'more' || id === 'contact' ? 'Take the drive' : `Drive to ${TITLES[id][0]}`, run: () => startDrive(id) }); };
+  function projectList() {
+    const s = document.createElement('section'); s.innerHTML = '<h2>Projects</h2><div class="cards"></div>';
+    for (const id of ['cineva', 'phishguard', 'cird', 'proctoring', 'more']) { const b = document.createElement('button'), [t, d] = TITLES[id]; b.innerHTML = '<b></b><span></span>'; b.prepend(poster(id, 480, 300).canvas); $('b', b).textContent = t; $('span', b).textContent = d; b.onclick = () => openProject(id); s.lastChild.append(b); }
+    return s;
+  }
   function panel(id, next) {
     shown = id; body.classList.toggle('paneled', !!id); box.hidden = !id; if (!id) { box.replaceChildren(); return; }
-    const s = $(`#text [data-panel="${id}"]`).cloneNode(true);
+    const s = id === 'projects' ? projectList() : $(`#text [data-panel="${id}"]`).cloneNode(true);
+    $$('#dock button').forEach((b) => b.setAttribute('aria-current', id === 'projects' ? b.dataset.go === 'projects' : b.dataset.go === view));
     const x = Object.assign(document.createElement('button'), { className: 'close', textContent: '×', ariaLabel: 'Close' });
     x.onclick = () => { closed = id; panel(null); };
     box.replaceChildren(x, s); box.scrollTop = 0; box.style.animation = 'none'; box.offsetWidth; box.style.animation = '';
@@ -176,12 +171,13 @@ function boot() {
     ['outside', [-.38, .70, .97], [0, 0, 1], 'Doors', doorsToggle], ['outside', [-.38, .70, -.97], [0, 0, -1], 'Doors', doorsToggle],
     ['outside', [.30, 1.04, .30], [.2, 1, .5], 'Get in', () => go('cockpit')], ['outside', [-1.2, 1.0, 0], [-.4, 1, 0], 'Engine', () => go('engine')],
     ['outside', [1.6, .66, 0], [.6, .8, 0], 'Boot', () => go('boot')], ['outside', [2.0, .5, -.66], [1, .2, -.5], 'Lights', () => { beams = !beams; car.lights(beams); sound.click(); }],
-    ['cockpit', [.46, .75, .37], null, 'About me', () => panel('about')], ['cockpit', [.44, .69, -.05], null, 'Education', () => panel('education')],
+    ...room.screens.map(({ id, at }) => ['outside', at.toArray(), [-at.x, 0, -at.z], 'Open', () => openProject(id), null, `Open ${TITLES[id][0]}`]),
+    ['cockpit', [.46, .872, .30], null, 'About me', () => panel('about')], ['cockpit', [.44, .79, -.10], null, 'Education', () => panel('education')],
     ['cockpit', [.33, .47, 0], null, 'Start the engine', () => go('drive')], ['cockpit', [.35, .50, -.42], null, 'Passenger seat', () => panel('contact')],
     ['boot', [1.40, .45, -.12], null, 'Experience', () => panel('experience')], ['boot', [1.50, .45, .27], null, 'Resume', () => open('assets/Prakhar-Bhardwaj-Resume.pdf', '_blank', 'noopener')],
     ...['Languages', 'Machine learning', 'Computer vision', 'Generative AI', 'Backend and web', 'Tools'].map((n, i) => ['engine', null, null, n, () => { if (shown !== 'skills') panel('skills'); lightCylinder(i); sound.click(); }, i]),
-  ].map(([v, p, n, label, run, cyl]) => {
-    const el = document.createElement('button'); el.className = 'spot off'; el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = label; el.onclick = run; $('#spots').append(el);
+  ].map(([v, p, n, label, run, cyl, aria]) => {
+    const el = document.createElement('button'); el.className = 'spot off'; el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = label; if (aria) el.ariaLabel = aria; el.onclick = run; $('#spots').append(el);
     return { v, p: p && V3(...p), n: n && V3(...n).normalize(), el, cyl };
   });
   const tmp = V3(0, 0, 0), tmp2 = V3(0, 0, 0);
@@ -208,22 +204,22 @@ function boot() {
   function putCar(s) { const p = world.at(s, -2.6); Object.assign(D, { x: p.x, z: p.z, h: world.headingAt(s), s, side: -2.6, v: 0, steer: 0, hold: null, m: world.headingAt(s), y: 0, vy: 0, air: 0, pitch: 0, slide: 0 }); play.jumped(); camYaw = D.h; camera.position.set(p.x, 3, p.z); D.snap = true; }
   const insideShadows = (on) => [car.cabin, car.engine].forEach((g) => g.traverse((o) => { if (o.isMesh) o.castShadow = on; })); // hidden by the body on the road
   let hintT;
-  function startDrive() {
+  function startDrive(to) {
     if (view === 'drive') return;
     sound.start(); panel(null); goal.doorR = goal.doorL = goal.bonnet = goal.deck = 0;
     setTimeout(() => veil(() => {
       Object.assign(car.state, goal); move = null; later.length = 0; setView('drive'); insideShadows(false); studio.visible = false; world.group.visible = true;
-      scene.fog = new THREE.Fog(pal.bg, 70, 620); scene.fog.color.copy(world.horizon); shadowSize(26); D.seen.clear(); D.inside = false; setAuto(touch); putCar(world.S.START - 24); renderer.shadowMap.needsUpdate = true;
-      toast(touch ? 'It’s driving itself. Turn off Autopilot to take the wheel.' : 'W or ↑ to go, S to brake, A and D or ← → to steer. Hold Space in a corner to drift.', 7);
-      if (!touch && play.found.size < 7) hintT = setTimeout(() => view === 'drive' && !D.auto && toast('Seven letters are hidden on this road. Find them all for a secret paint.', 6), 14000);
+      surround(); scene.fog = new THREE.Fog(pal.bg, 60, 780); scene.fog.color.copy(world.horizon); shadowSize(26); D.seen.clear(); D.inside = false; setAuto(touch || !!to); const st = world.stops.find((o) => o.id === to); if (st) { D.seen = new Set(world.stops.filter((o) => o !== st).map((o) => o.id)); putCar(st.s - 62); D.v = 14; } else putCar(world.S.START - 24); renderer.shadowMap.needsUpdate = true;
+      toast(to ? 'Autopilot is taking you there. Press W to take the wheel.' : touch ? 'It’s driving itself. Turn off Autopilot to take the wheel.' : 'W or ↑ to go, A and D or ← → to steer, S to brake. Stop at the signs to see each project.', 7);
+      if (!touch && play.found.size < 7) hintT = setTimeout(() => view === 'drive' && !D.auto && toast('Seven letters are hidden on this road. Find them all for a secret paint.', 6), 50000);
     }), calm ? 0 : 900);
   }
   function leaveDrive(name = 'outside') {
-    sound.stop(); clearTimeout(hintT);
+    sound.stop(); clearTimeout(hintT); $('#toast').classList.remove('show');
     veil(() => {
       panel(null); insideShadows(true); studio.visible = true; world.group.visible = false; scene.fog = null; shadowSize(4.2); hemi.intensity = 0; beam.intensity = 0; off.x = off.y = 0;
       car.group.position.set(0, 0, 0); car.group.rotation.set(0, 0, 0); D.v = 0; D.steer = 0; car.wheels.forEach((w) => { w.hub.rotation.y = w.s < 0 ? Math.PI : 0; }); car.steer.rotation.x = 0;
-      setView('outside'); yaw = gYaw = V.outside.yaw; pitch = gPitch = V.outside.pitch; zoom = 1; const p = viewPose('outside', yaw, pitch); camera.position.copy(p.pos); ct.copy(p.at); camera.fov = p.fov;
+      setView('outside'); surround(); yaw = gYaw = V.outside.yaw; pitch = gPitch = V.outside.pitch; zoom = 1; const p = viewPose('outside', yaw, pitch); camera.position.copy(p.pos); ct.copy(p.at); camera.fov = p.fov;
       if (name !== 'outside') go(name);
     });
   }
@@ -283,6 +279,7 @@ function boot() {
     const here = world.stops.find((o) => Math.abs(wrap(o.s + 6 - D.s)) < 30);
     if (!here) { closed = null; named = null; if (!D.hold && shown) panel(null); }
     else if (!D.auto) { if (D.v < 13 && shown !== here.id && closed !== here.id) panel(here.id); else if (D.v >= 13 && named !== here.id && !shown && !D.told.has(here.id)) { named = here.id; D.told.add(here.id); toast(`${here.name}: slow down to take a look`); } }
+    { const n = world.stops.map((o) => ({ o, d: wrap(o.s + 6 - D.s) })).map((q) => ({ o: q.o, d: q.d < -30 ? q.d + world.L : q.d })).sort((a, b) => a.d - b.d)[0], t = here || shown ? '' : `Next: <b>${n.o.name}</b> ${Math.max(10, Math.round(n.d / 10) * 10)} m`; if (t !== ahead) $('#next').innerHTML = ahead = t; }
     world.stops.forEach((o) => o.btn.setAttribute('aria-current', o === (here || target)));
     world.update(dt, { pos: car.group.position, s: D.s, v: Math.abs(D.v), holding: D.auto && (target || D.hold)?.id === 'phishguard' }, () => { sound.shutter(); if (!calm) { const f = $('#fade'); f.classList.add('flash'); setTimeout(() => f.classList.remove('flash'), 70); } });
     me.setAttribute('cx', D.x); me.setAttribute('cy', D.z);
@@ -303,7 +300,7 @@ function boot() {
       }
     }
   }
-  let gYawDrive = 0;
+  let gYawDrive = 0, ahead = '';
 
   /* ---------- input ---------- */
   const MAP = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'hand', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
@@ -321,10 +318,12 @@ function boot() {
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   $$('#pedals button').forEach((b) => { const k = b.dataset.key; b.onpointerdown = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); keys[k] = true; }; b.onpointerup = b.onpointercancel = () => { keys[k] = false; }; b.oncontextmenu = (e) => e.preventDefault(); });
   const fingers = new Map(); let pinch = 0;
-  canvas.onpointerdown = (e) => { fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); };
-  canvas.onpointerup = canvas.onpointercancel = (e) => { fingers.delete(e.pointerId); pinch = 0; };
+  let press = null; const aim = new THREE.Raycaster();
+  const screenAt = (e) => { if (view !== 'outside' || move) return; aim.setFromCamera(new THREE.Vector2(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2), camera); const h = aim.intersectObjects([...room.screens.filter((s) => s.pic.parent.visible).map((s) => s.pic), hull], false)[0]; return h?.object.userData.id; };
+  canvas.onpointerdown = (e) => { press = [e.clientX, e.clientY]; fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointerup = canvas.onpointercancel = (e) => { if (e.type === 'pointerup' && press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 6) { const id = screenAt(e); if (id) openProject(id); } fingers.delete(e.pointerId); pinch = 0; };
   canvas.onpointermove = (e) => {
-    const f = fingers.get(e.pointerId); if (!f || view === 'locked') return; const dx = e.clientX - f[0], dy = e.clientY - f[1]; f[0] = e.clientX; f[1] = e.clientY; idle = 0;
+    const f = fingers.get(e.pointerId); if (!f && view === 'outside' && e.pointerType === 'mouse') canvas.style.cursor = screenAt(e) ? 'pointer' : ''; if (!f || view === 'locked') return; const dx = e.clientX - f[0], dy = e.clientY - f[1]; f[0] = e.clientX; f[1] = e.clientY; idle = 0;
     if (fingers.size > 1) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom = THREE.MathUtils.clamp(zoom * pinch / d, .62, 1.3); pinch = d; return; }
     if (view === 'drive') { gYawDrive = THREE.MathUtils.clamp(gYawDrive - dx * .006, -3, 3); return; }
     const v = V[view], k = v.seat ? .0032 : .0055;
@@ -349,7 +348,12 @@ function boot() {
     for (let i = 0; i < flash; i++) { after(i * .28, () => car.blink(true)); after(i * .28 + .15, () => car.blink(false)); }
     after(quiet ? 0 : .62, () => { car.lights(true); litGoal = 1; go('outside'); });
   }
-  $('#unlock').onclick = () => unlock(false);
+  $('#unlock').onclick = () => unlock(false); $('#jump').onclick = () => { unlock(true); after(1.9, () => go('projects')); };
+
+  // the same drawings, for the panels and the text version
+  document.fonts?.ready.then(() => [['phishguard', 'A web address with https, www and the path crossed out. Three models read what is left and give a risk score.'], ['cird', 'A non-disclosure agreement with six clauses marked. One is missing and one needs review.'], ['proctoring', 'A webcam picture with boxes around a student, a phone and an extra person.']].forEach(([id, alt]) => {
+    const f = document.createElement('figure'); f.innerHTML = '<img width="1024" height="600"><figcaption>Illustration</figcaption>'; f.firstChild.src = poster(id, 1024, 600).canvas.toDataURL('image/webp', .9); f.firstChild.alt = alt; $(`#text [data-panel=${id}] .lead`).after(f);
+  }));
 
   /* ---------- frame ---------- */
   function resize() { W = innerWidth; H = innerHeight; tall = W / H < 1 || W <= 760; camera.aspect = W / H; renderer.setPixelRatio(quality); renderer.setSize(W, H, false); }
@@ -365,9 +369,9 @@ function boot() {
     for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) later.splice(i, 1)[0].f();
     lit += (litGoal - lit) * Math.min(1, dt * (calm ? 60 : 2.6));
     const driving = view === 'drive', was = night; night += Math.sign(nightGoal - night) * Math.min(Math.abs(nightGoal - night), dt / (calm ? .01 : 1.8));
-    if (night !== was || driving !== nightSet) { nightSet = driving; world.setNight(night); play.setNight(night); if (scene.fog) scene.fog.color.copy(world.horizon); key.color.set(0xffffff).lerp(moon, driving ? night : 0); }
-    const nk = driving ? night : 0; if (driving) { hemi.intensity = 1.5 - 1.22 * nk; beam.intensity = nk * 260; }
-    scene.background.copy(dark).lerp(bgGoal, lit); scene.environmentIntensity = (.22 + lit * .83) * (1 - .72 * nk); key.intensity = lit * (driving ? 2.2 - 1.75 * nk : 1.1); wallMat.opacity = lit * .42; haloMat.opacity = lit * .8; catcher.material.opacity = .28 * lit; if (!driving) blob.material.opacity = .25 + .4 * lit;
+    if (night !== was || driving !== nightSet) { nightSet = driving; world.setNight(night); play.setNight(night); if (scene.fog) scene.fog.color.copy(world.horizon); key.color.set(driving ? pal.w.light : 0xffffff).lerp(moon, driving ? night : 0); car.setGlare(driving ? night : 0); }
+    const nk = driving ? night : 0; if (driving) { hemi.intensity = 1.25 - .97 * nk; beam.intensity = nk * 260; }
+    scene.environmentIntensity = driving ? .62 * (1 - .72 * nk) : .10 + lit * .95; key.intensity = lit * (driving ? 2.9 - 2.45 * nk : .7); if (!driving) { room.setLight(lit); blob.material.opacity = .25 + .45 * lit; room.clear(camera.position, lit > .03); }
     for (const k in goal) { const d = goal[k] - car.state[k]; car.state[k] += Math.sign(d) * Math.min(Math.abs(d), dt * (.12 + Math.min(1, Math.abs(d) * 3.4)) * 1.5); if (calm) car.state[k] = goal[k]; }
     car.pose();
     car.cylinders.forEach((c, i) => { const on = view === 'engine' && i === cylOn; c.mat.emissiveIntensity += ((on ? .75 : 0) - c.mat.emissiveIntensity) * Math.min(1, dt * 9); c.group.position.y += (c.y + (on ? .07 : 0) - c.group.position.y) * Math.min(1, dt * 9); });
@@ -378,7 +382,7 @@ function boot() {
       if ((screenT += dt) > .1) { screenT = 0; $('#speed b').textContent = Math.round(Math.abs(D.v) * 3.6); if (D.inside) drawScreens(Math.abs(D.v) * 3.6); }
     } else {
       key.position.set(2.5, 9, 3.5); key.target.position.set(0, 0, 0);
-      idle += dt; if (view === 'outside' && idle > 5 && !calm && !goal.doorR) gYaw += dt * .07;
+      idle += dt; if (view === 'outside' && idle > 5 && !shown && !calm && !goal.doorR) gYaw += dt * .07;
       yaw += (gYaw - yaw) * Math.min(1, dt * 7); pitch += (gPitch - pitch) * Math.min(1, dt * 7);
       const p = viewPose(view, yaw, pitch);
       if (move) {
@@ -395,7 +399,7 @@ function boot() {
     const px = shown && !tall ? box.offsetWidth / 2 - (view === 'drive' ? 90 : 0) : 0, py = shown && tall ? H * .2 : 0;
     off.x += (px - off.x) * Math.min(1, dt * 5); off.y += (py - off.y) * Math.min(1, dt * 5);
     camera.setViewOffset(W, H, off.x, off.y + (view === 'locked' ? -H * .10 : view === 'drive' && !D.inside ? H * .045 : 0), W, H);
-    camera.lookAt(ct); camera.updateMatrixWorld();
+    camera.near = view === 'drive' && !D.inside ? .45 : .04; camera.updateProjectionMatrix(); camera.lookAt(ct); camera.updateMatrixWorld();
     mirror.visible = view !== 'cockpit' || !!move;
   }
   function frame(now) {
@@ -410,7 +414,7 @@ function boot() {
   }
   if (location.search === '?debug') window.debug = { car, world, play, D, scene, camera, renderer, step(s) { for (let i = 0; i < s * 30; i++) step(1 / 30); placeSpots(); renderer.render(scene, camera); }, pause() { frame = () => {}; }, go, setNight: (n) => { nightGoal = n; }, view: () => view, spot: (s, side = -2.6) => { putCar(s); if (side !== -2.6) { const p = world.at(s, side); D.x = p.x; D.z = p.z; } } };
   step(.001); renderer.compile(scene, camera); requestAnimationFrame(frame);
-  const u = $('#unlock'); u.disabled = false; $('span', u).textContent = 'Unlock the car';
+  const u = $('#unlock'); u.disabled = $('#jump').disabled = false; $('span', u).textContent = 'Unlock the car';
     const want = location.hash.slice(1);
-  if (V[want] || want === 'drive') { unlock(true); if (want !== 'outside') after(1, () => go(want)); }
+  if (V[want] || want === 'drive' || want === 'projects') { unlock(true); if (want !== 'outside') after(1, () => go(want)); }
 }

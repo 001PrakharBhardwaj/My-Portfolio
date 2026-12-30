@@ -46,7 +46,7 @@ function clip(tri, mask, depth) { // cut one triangle along the mask; it is only
   const poly = []; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if (d[i] <= 0) poly.push(tri[i]); if ((d[i] < 0) !== (d[j] < 0) && d[i] !== d[j]) poly.push(mid(tri[i], tri[j], d[i] / (d[i] - d[j]))); }
   const out = []; for (let i = 1; i + 1 < poly.length; i++) out.push([poly[0], poly[i], poly[i + 1]]); return out;
 }
-const whole = (tris, mask) => tris.flatMap((t) => clip(t, mask, 1));
+const whole = (tris, mask) => tris.flatMap((t) => clip(t, mask, 2));
 const flares = []; let before = 0;
 car.group.traverse((o) => {
   if (o.isSprite) { flares.push({ kind: o.material === car.glare.head ? 'head' : 'tail', p: round(o.position.toArray()), k: o.scale.x }); return; }
@@ -57,7 +57,7 @@ car.group.traverse((o) => {
   let tris = []; for (let i = 0; i < I.length; i += 3) tris.push([vert(I[i]), vert(I[i + 1]), vert(I[i + 2])]); before += tris.length;
   if (o.material.userData.mask) tris = whole(tris, o.material.userData.mask);
   if (!parts.has(key)) parts.set(key, { root: nodes.get(root), mat, cast: +o.castShadow, uv: UV ? 1 : 0, seen: new Map(), v: [], i: [] }); const part = parts.get(key);
-  for (const t of tris) { const ids = t.map((a) => { v.set(a[0], a[1], a[2]).applyMatrix4(m); n.set(a[3], a[4], a[5]).applyMatrix3(nm).normalize(); const q = [...v.toArray().map((x) => Math.round(x / 3 * 12000)), ...oct(n), ...(UV ? [Math.round(a[6] * 32767), Math.round(a[7] * 32767)] : [])], k = q.join(); let id = part.seen.get(k); if (id === undefined) { id = part.v.length; part.seen.set(k, id); part.v.push(q); } return id; }); if (ids[0] !== ids[1] && ids[1] !== ids[2] && ids[0] !== ids[2]) part.i.push(...ids); }
+  for (const t of tris) { const ids = t.map((a) => { v.set(a[0], a[1], a[2]).applyMatrix4(m); n.set(a[3], a[4], a[5]).applyMatrix3(nm).normalize(); const q = [...v.toArray().map((x) => Math.round(x / 3 * 24000)), ...oct(n), ...(UV ? [Math.round(a[6] * 32767), Math.round(a[7] * 32767)] : [])], k = q.join(); let id = part.seen.get(k); if (id === undefined) { id = part.v.length; part.seen.set(k, id); part.v.push(q); } return id; }); if (ids[0] !== ids[1] && ids[1] !== ids[2] && ids[0] !== ids[2]) part.i.push(...ids); }
 });
 function oct(n) { const s = Math.abs(n.x) + Math.abs(n.y) + Math.abs(n.z) || 1; let x = n.x / s, y = n.y / s; if (n.z < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)]; return [Math.round(x * 4095), Math.round(y * 4095)]; }
 

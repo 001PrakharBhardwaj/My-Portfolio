@@ -46,7 +46,7 @@ async function boot() {
   let pal, env, night = 0, nightGoal = 0, nightSet = null; const moon = new THREE.Color('#8fa4ff');
   function paint(i) {
     pal = paints()[i]; store.set('paint', i); colours(pal); mark($('.paint'), i);
-    car.setPaint(pal.paint, pal.accent, pal.flip); world.setPalette(pal); play.setPalette(pal);
+    car.setPaint(pal.paint, pal.trim || pal.accent, pal.flip); world.setPalette(pal); play.setPalette(pal);
     env?.dispose(); env = skyEnv(renderer, pal.w); scene.environment = env;
     hemi.color.set(pal.w.sky).lerp(new THREE.Color('#fff'), .72); hemi.groundColor.set(pal.w.ground).lerp(new THREE.Color('#a39a8c'), .65); nightSet = null; screens(0);
   }

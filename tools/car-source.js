@@ -388,8 +388,8 @@ export function createCar() {
     add(spin, new THREE.CircleGeometry(.205, 48), discMat, 0, 0, w / 2 - .125);
     const cal = add(hub, caliper, M.accent, 0, 0, w / 2 - .135); cal.rotation.z = (a ? 0 : Math.PI) + (s < 0 ? Math.PI : 0);
     const liner = add(car, new THREE.CylinderGeometry(a ? .404 : .386, a ? .404 : .386, a ? .32 : .22, 48, 1, true).rotateX(Math.PI / 2), M.matte, x, WY, s * (a ? .78 : .79));
-    liner.castShadow = false;
-    const wall = add(car, new THREE.CircleGeometry(a ? .404 : .386, 48), M.matte, x, WY, s * (a ? .63 : .69)); wall.castShadow = false;
+    liner.castShadow = false; for (const g of [liner.geometry]) for (let i = 0, q = g.attributes.position; i < q.count; i++) q.setY(i, Math.max(q.getY(i), -.20));
+    const wall = add(car, new THREE.CircleGeometry(a ? .404 : .386, 48), M.matte, x, WY, s * (a ? .63 : .69)); wall.castShadow = false; for (let i = 0, q = wall.geometry.attributes.position; i < q.count; i++) q.setY(i, Math.max(q.getY(i), -.20));
     wheels.push({ hub, spin, s, front: !a, r });
   }));
 

@@ -13,7 +13,7 @@ async function unpack() {
   const sum = (k, on = () => true) => info.parts.reduce((a, p) => a + (on(p) ? p[k] : 0), 0), nv = sum('nv'), nu = sum('nv', (p) => p.uv);
   const X = take(nv), Y = take(nv), Z = take(nv), A = take(nv), B = take(nv), U = take(nu), V = take(nu), I = take(sum('ni')); let v0 = 0, u0 = 0, i0 = 0;
   for (const p of info.parts) {
-    const pos = new Float32Array(p.nv * 3), nor = new Int16Array(p.nv * 4), g = p.geometry = new THREE.BufferGeometry(), k = 3 / 12000;
+    const pos = new Float32Array(p.nv * 3), nor = new Int16Array(p.nv * 4), g = p.geometry = new THREE.BufferGeometry(), k = 3 / 24000;
     for (let i = 0, v = v0; i < p.nv; i++, v++) {
       pos[i * 3] = X[v] * k; pos[i * 3 + 1] = Y[v] * k; pos[i * 3 + 2] = Z[v] * k;
       let x = A[v] / 4095, y = B[v] / 4095; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const q = x; x = (1 - Math.abs(y)) * (q < 0 ? -1 : 1); y = (1 - Math.abs(q)) * (y < 0 ? -1 : 1); }
@@ -43,13 +43,13 @@ export async function createCar() {
   for (const [name, { type, skin, deep, ...o }] of Object.entries(mats)) {
     const m = M[name] = new THREE[type](o); if (maps[name]) m.map = maps[name];
     if (type === 'MeshBasicMaterial') continue;
-    // The graphics card prepares a program for every different kind of material, which is slow. These are all one kind, told apart by two numbers:
-    // back darkens the inside of body panels, and deep darkens paint as it turns away, like many thin coats.
-    m.side = THREE.DoubleSide; m.forceSinglePass = true;
+    // The graphics card prepares a program for every different kind of material, which is slow. These are all one kind, told apart by a few numbers:
+    // back darkens the inside of body panels (or hides it, below zero), deep darkens paint as it turns away, like many thin coats, and thin is for glass.
+    const inside = m.side !== THREE.DoubleSide ? -1 : skin ? .06 : 1, thin = m.userData.thin = { value: 1 }; m.side = THREE.DoubleSide; m.forceSinglePass = true;
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.back = { value: skin ? .06 : 1 }; sh.uniforms.deep = { value: deep ? 1 : 0 };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp=position.y;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp;uniform float back,deep;').replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\nif(!gl_FrontFacing)diffuseColor.rgb*=back;')
+      sh.uniforms.back = { value: inside }; sh.uniforms.thin = thin; sh.uniforms.deep = { value: deep ? 1 : 0 };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp=(modelMatrix*vec4(position,1.)).y;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp;uniform float back,deep,thin;').replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\nif(!gl_FrontFacing){if(back<0.)discard;diffuseColor.rgb*=back;}').replace('#include <opaque_fragment>', 'outgoingLight*=thin;\n#include <opaque_fragment>')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{float nv=abs(dot(normal,normalize(vViewPosition)));diffuseColor.rgb*=mix(1.,mix(.5,1.,smoothstep(.0,.6,nv))*mix(.45,1.,smoothstep(.14,.5,vUp)),deep);}');
     };
     m.customProgramCacheKey = () => 'car';
@@ -59,7 +59,8 @@ export async function createCar() {
   const N = {}; for (const t of tree) { N[t.name] = new THREE.Group(); }
   for (const t of tree) if (t.parent) { const g = N[t.name]; g.position.fromArray(t.p); g.quaternion.fromArray(t.q); N[t.parent].add(g); }
   const car = N.car;
-  for (const p of parts) { const m = new THREE.Mesh(p.geometry, M[p.mat]); m.castShadow = !!p.cast; if (M[p.mat].transparent) m.renderOrder = 2; N[p.root].add(m); }
+  for (const p of parts) { const m = new THREE.Mesh(p.geometry, M[p.mat]); m.castShadow = !!p.cast && /^(skin-(paint|gloss|matte)|carbon|rubber|barrel)$/.test(p.mat); // small trim adds nothing you could see in the shadow
+    if (M[p.mat].transparent) m.renderOrder = 2 + ({ doorL: .1, deck: .2 }[p.root] || 0) /* the far window last, which keeps the glass dark */; N[p.root].add(m); }
   const glare = (() => { // a soft bloom around every lamp
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
     g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.12, 'rgba(255,255,255,.38)'); g.addColorStop(.4, 'rgba(255,255,255,.09)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);

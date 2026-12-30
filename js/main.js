@@ -49,6 +49,7 @@ function mark() {
   const s = where(), id = aboutTop - scrollY < innerHeight / 2 ? 'about' : chapters[Math.round(s)].id;
   links.forEach((a) => (a.hash === '#' + id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
   const on = $('header nav [aria-current]'), nav = $('header nav'); if (on && on !== mark.on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 60; mark.on = on;
+  root.classList.toggle('sheeted', scrollY > aboutTop - 60);
   root.classList.toggle('past', scrollY > innerHeight * .4);
 }
 addEventListener('scroll', mark, { passive: true }); addEventListener('resize', measure); new ResizeObserver(() => { measure(); mark(); }).observe($('main'));
@@ -93,7 +94,7 @@ async function stage() {
   /* paint */
   let dirty = true; const box = $('.paint');
   function paint(i) {
-    const p = paints()[i]; car.setPaint(p.paint, p.accent, p.flip); room.setPalette(p.room); store.set('paint', i);
+    const p = paints()[i]; car.setPaint(p.paint, p.trim || p.accent, p.flip); room.setPalette(p.room); store.set('paint', i);
     scene.environment = envFor(i);
     for (const [k, v] of [['--room', p.room], ['--ink', p.ink], ['--paint', p.ui]]) root.style.setProperty(k, v);
     markPaint(box, i); dirty = true;
@@ -173,10 +174,10 @@ async function stage() {
     car.lights(dark > .25); car.setGlare(dark); car.tint(inside > .2 ? .2 : .55);
     scene.environmentIntensity = .1 + lit * .95; key.intensity = .7 * lit; room.setLight(lit); blob.material.opacity = .25 + .45 * lit;
     car.cylinders.forEach((c, i) => { c.mat.emissiveIntensity = firing ? .7 * Math.max(0, Math.sin(now / 260 - i * 1.05)) ** 4 : 0; });
-    room.render(renderer, scene, camera, car.group, shine, [car.cabin, car.engine, car.boot]);
+    room.render(renderer, scene, camera, car.group, shine, [car.cabin, car.engine, car.boot, blob]);
     if (!shown) { shown = true; canvas.classList.add('on'); }
-    // if this computer can't hold a smooth rate, draw slightly fewer pixels
-    if (gap < 200 && ++count > 8) took += gap; if (count === 38) { if (took / 30 > 21 && trim > .55) { trim *= .84; size(); } count = took = 0; }
+    // if frames are late again and again (not just once), draw slightly fewer pixels
+    if (++count > 8 && gap > 21) took++; if (count === 48) { if (took > 16 && trim > .55) { trim *= .84; size(); } count = took = 0; }
   }
   paint(chosen());
   // Get every part ready before showing anything, so nothing stutters the first time it comes into view.

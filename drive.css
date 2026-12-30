@@ -19,10 +19,11 @@ header{position:fixed;inset:0 0 auto;padding:var(--gap);display:flex;justify-con
 #lap{background:#fff;border-radius:99px;padding:11px 18px;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}#lap:empty{display:none}#lap b{margin-right:6px}
 #modes{position:fixed;right:var(--gap);bottom:var(--gap)}
 #pedals{display:none}
-#toast{position:fixed;left:50%;top:calc(var(--gap) + 66px);transform:translateX(-50%);width:max-content;max-width:min(calc(100% - 32px),520px);padding:12px 20px;background:#fff;border-radius:8px;font-weight:600;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}#toast.show{opacity:1}
+#toast{position:fixed;left:var(--gap);bottom:calc(var(--gap) + clamp(96px,9vw,142px));width:max-content;max-width:min(calc(100% - 32px),310px);padding:12px 18px;background:#fff;border-radius:8px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none}#toast.show{opacity:1}
 #veil{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:var(--room);opacity:0;pointer-events:none;transition:opacity .4s;font-size:20px;font-weight:600}#veil.on{opacity:1;pointer-events:auto}#veil p{text-align:center;padding:20px}#veil.quiet p{visibility:hidden}
 .sorry{position:fixed;inset:auto 0 40px;z-index:10;text-align:center}
 @media(pointer:coarse){
+ #toast{bottom:auto;top:calc(var(--gap) + 170px)}
  #pedals{display:block}#pedals div{position:fixed;z-index:1;bottom:calc(max(var(--gap),env(safe-area-inset-bottom,0px)) + 62px);left:var(--gap);display:flex;gap:8px}#pedals div+div{left:auto;right:var(--gap)}
  #pedals button{width:clamp(52px,15.4vw,68px);height:68px;border-radius:14px;background:#14181ad9;color:#fff;font-size:16px;user-select:none;-webkit-user-select:none;touch-action:none}#pedals button:active{background:var(--ui)}
  #dials{bottom:auto;top:calc(var(--gap) + 66px);left:auto;right:var(--gap);flex-direction:column;gap:10px}#speed{text-align:right}
@@ -31,6 +32,6 @@ header{position:fixed;inset:0 0 auto;padding:var(--gap);display:flex;justify-con
  .back{padding:13px 16px;font-size:15px}.tools>button{padding:0 12px;font-size:14px}.paint{display:none}
  #modes{left:var(--gap);right:var(--gap);bottom:max(var(--gap),env(safe-area-inset-bottom,0px))}#modes button{flex:1 1 auto;padding:0 4px;font-size:13px}
  #dials{bottom:auto;top:calc(var(--gap) + 66px);left:auto;right:var(--gap);flex-direction:column;gap:10px}#speed{text-align:right}
- #map{width:96px}#toast{top:calc(var(--gap) + 170px)}
+ #map{width:96px}#toast{bottom:auto;top:calc(var(--gap) + 170px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

@@ -76,7 +76,7 @@ export function addScenery({ group, mats, mesh, many, at, headingAt, locate, cle
   const bulb = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), pool = new THREE.MeshBasicMaterial({ color: 0xffc987, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.4, '#777'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); pool.map = new THREE.CanvasTexture(c); }
   const lamps = [];
-  for (let s = 0; s < L; s += 23) { const st = near({ s }, 60); if (inSpan(s, TUNNEL, 12)) continue; { const m = s - stops.find((o) => o.id === 'more').s; if (m > -14 && m < 66) continue; } if (inSpan(s, TOWN, 10) || st || Math.abs(s - START) < 45) lamps.push(s); }
+  for (let s = 0; s < L; s += 23) { const st = near({ s }, 60); if (inSpan(s, TUNNEL, 12)) continue; { const m = s - stops.find((o) => o.id === 'more').s; if (m > -14 && m < 84) continue; } if (inSpan(s, TOWN, 10) || st || Math.abs(s - START) < 45) lamps.push(s); }
   const lp = (s, side) => at(s, side), heads = lamps.map((s) => { const p = lp(s, HALF + 1.1); return [p.x, 6.6, p.z, headingAt(s)]; });
   many(new THREE.CylinderGeometry(.07, .11, 6.8, 8), mats.dark, lamps.map((s) => { const p = lp(s, HALF + 2.6); return [p.x, 3.4, p.z]; }));
   many(new THREE.BoxGeometry(.1, .1, 1.9), mats.dark, lamps.map((s) => { const p = lp(s, HALF + 1.7); return [p.x, 6.75, p.z, headingAt(s)]; }));
@@ -91,7 +91,7 @@ export function addScenery({ group, mats, mesh, many, at, headingAt, locate, cle
     if (!inSpan(s, TUNNEL, 2)) for (const e of [-1, 1]) { const p = at(s, e * (HALF + .28)); (n % 2 ? kerbA : kerbB).push([p.x, n % 2 ? .035 : .041, p.z, headingAt(s)]); }
     const out = -Math.sign(k); if (n % 2 === 0 && !inSpan(s, TUNNEL, 14) && !inSpan(s, TOWN, 4) && !near({ s }, 62) && Math.abs(s - START) > 30) {
       const p = at(s, out * (HALF + 2.3)); rails.push([p.x, .72, p.z, headingAt(s)]); if (n % 4 === 0) railPosts.push([p.x, .4, p.z, headingAt(s)]);
-      if (n % 12 === 0) { const q = at(s, out * (HALF + 3)); arrows.push({ q, h: headingAt(s), out }); }
+      if (n % 12 === 0 && !near({ s: s + 72 }, 140)) { const q = at(s, out * (HALF + 3)); arrows.push({ q, h: headingAt(s), out }); }
     }
   }
   const kg = new THREE.BoxGeometry(1.5, .09, .62); many(kg, mats.accent, kerbA); many(kg, mats.light, kerbB);

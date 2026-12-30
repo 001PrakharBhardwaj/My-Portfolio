@@ -1,46 +1,24 @@
-// Things to do on the road: seven letters to find, ramps, cones, drifts and a lap time.
+// Tyre marks and smoke, always. Ramps, cones, drifts and lap times only in free drive, which opens after the project tour.
 import * as THREE from 'three';
 
-const WORD = 'PRAKHAR';
 export const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('car.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('car.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 export const clockText = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
-function letterShape(ch) {
-  const s = new THREE.Shape(), go = (...p) => p.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
-  const hole = (f) => { const h = new THREE.Path(); f(h); s.holes.push(h); };
-  if (ch === 'P' || ch === 'R') {
-    if (ch === 'P') { go([0, 0], [.25, 0], [.25, .34], [.45, .34]); s.absarc(.45, .67, .33, -Math.PI / 2, Math.PI / 2, false); } else { go([0, 0], [.25, 0], [.25, .34], [.36, .34], [.53, 0], [.82, 0], [.60, .375]); s.absarc(.45, .67, .33, -1.1, Math.PI / 2, false); }
-    s.lineTo(0, 1); hole((h) => { h.moveTo(.25, .56); h.lineTo(.25, .78); h.lineTo(.43, .78); h.absarc(.43, .67, .11, Math.PI / 2, -Math.PI / 2, true); h.lineTo(.25, .56); });
-  } else if (ch === 'A') { go([0, 0], [.27, 0], [.335, .19], [.605, .19], [.67, 0], [.94, 0], [.60, 1], [.34, 1]); hole((h) => { h.moveTo(.40, .39); h.lineTo(.47, .66); h.lineTo(.54, .39); }); } else if (ch === 'K') go([0, 0], [.25, 0], [.25, .28], [.35, .40], [.57, 0], [.87, 0], [.53, .60], [.85, 1], [.55, 1], [.25, .62], [.25, 1], [0, 1]);
-  else go([0, 0], [.25, 0], [.25, .39], [.56, .39], [.56, 0], [.81, 0], [.81, 1], [.56, 1], [.56, .61], [.25, .61], [.25, 1], [0, 1]);
-  return s;
-}
-
-export function createPlay(world, hooks) { // hooks: say(text, seconds), sound, onLetters(n), onWord()
+export function createPlay(world, hooks) { // hooks: say(text, seconds), sound
   const { group, L, S, at, headingAt, mats, mesh, half } = world;
-  const wrap = (d) => ((d % L) + L * 1.5) % L - L / 2, O = new THREE.Object3D();
+  const wrap = (d) => ((d % L) + L * 1.5) % L - L / 2, O = new THREE.Object3D(); let free = false; const toys = new THREE.Group(); toys.visible = false; group.add(toys);
   const straight = (f) => { let best = 9, bs = f * L; for (let s = (f - .02) * L; s < (f + .02) * L; s += 3) { const d = Math.abs(headingAt(s + 24) - headingAt(s - 4)), e = Math.min(d, 6.283 - d); if (e < best) { best = e; bs = s; } } return bs; };
 
   /* ---------- ramps ---------- */
   const RL = 8, RH = 1.35, RW = 3.6;
   const ramps = [.195, .365, .955].map((f) => {
-    const s = straight(f), side = 2.7, g = new THREE.Group(); g.position.copy(at(s, side)); g.rotation.y = headingAt(s + RL / 2); group.add(g);
+    const s = straight(f), side = 2.7, g = new THREE.Group(); g.position.copy(at(s, side)); g.rotation.y = headingAt(s + RL / 2); toys.add(g);
     const w = new THREE.Shape(); w.moveTo(0, 0); w.lineTo(RL, 0); w.lineTo(RL, RH);
     mesh(new THREE.ExtrudeGeometry(w, { depth: RW, bevelEnabled: false }).translate(0, 0, -RW / 2), mats.dark, 0, 0, 0, g);
     for (let i = 0; i < 5; i++) for (const k of [-1, 1]) { const m = mesh(new THREE.BoxGeometry(.5, .03, RW / 2 + .2), i % 2 ? mats.light : mats.accent, 1.2 + i * 1.4, (1.2 + i * 1.4) * RH / RL + .02, k * RW / 4, g); m.rotation.set(0, k * .5, 0); m.rotation.order = 'ZYX'; m.rotation.z = Math.atan(RH / RL); m.castShadow = false; }
     return { s, side };
   });
-  const groundAt = (s, side) => { for (const r of ramps) { const d = wrap(s - r.s); if (d >= 0 && d <= RL && Math.abs(side - r.side) < RW / 2 + .5) return d / RL * RH; } return 0; };
-
-  /* ---------- letters ---------- */
-  const face = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .35, roughness: .3 }), edge = new THREE.MeshStandardMaterial({ roughness: .4 });
-  const found = new Set(store.get('letters', []));
-  const letters = [[.158, 2.6], [ramps[0].s / L + (RL + 9) / L, 2.7, 3.1], [.335, 3.4], [.485, 1.2], [.60, 3.2], [.828, 2.8], [.925, 3.3]].map(([f, side, y], i) => {
-    const g = new THREE.Group(), p = at(f * L, side), geo = new THREE.ExtrudeGeometry(letterShape(WORD[i]), { depth: .22, bevelEnabled: true, bevelSize: .02, bevelThickness: .03, bevelSegments: 2, curveSegments: 14 }); geo.center(); geo.scale(1.7, 1.7, 1.7);
-    mesh(geo, [face, edge], 0, 0, 0, g); g.position.set(p.x, y || 1.5, p.z); g.visible = !found.has(i); group.add(g);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.35, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55, depthWrite: false })); ring.position.set(p.x, .03, p.z); group.add(ring); ring.visible = g.visible;
-    return { g, ring, y: y || 1.5, face: headingAt(f * L) - Math.PI / 2, s: f * L, i, fly: 0, high: !!y };
-  });
+  const groundAt = (s, side) => { if (!free) return 0; for (const r of ramps) { const d = wrap(s - r.s); if (d >= 0 && d <= RL && Math.abs(side - r.side) < RW / 2 + .5) return d / RL * RH; } return 0; };
 
   /* ---------- cones ---------- */
   const cones = [], addCone = (s, side, set) => { const p = at(s, side); cones.push({ x0: p.x, z0: p.z, s, x: p.x, y: 0, z: p.z, vx: 0, vy: 0, vz: 0, r: 0, a: 0, spin: 0, hit: 0, set }); };
@@ -48,7 +26,7 @@ export function createPlay(world, hooks) { // hooks: say(text, seconds), sound, 
   const rack = straight(.425) + 4; for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) addCone(rack + r * 1.15, 2.6 + (k - r / 2) * 1.05, 'pins');
   const coneGeo = new THREE.LatheGeometry([[0, .82], [.05, .82], [.24, .07], [.36, .07], [.36, 0], [0, 0]].map(([a, b]) => new THREE.Vector2(a, b)).reverse(), 18), bandGeo = new THREE.CylinderGeometry(.115, .165, .2, 18, 1, true).translate(0, .46, 0);
   const coneMat = new THREE.MeshLambertMaterial({ color: 0xff5a14, side: THREE.DoubleSide });
-  const cm = [new THREE.InstancedMesh(coneGeo, coneMat, cones.length), new THREE.InstancedMesh(bandGeo, mats.light, cones.length)]; cm.forEach((m) => { m.frustumCulled = false; m.castShadow = true; group.add(m); });
+  const cm = [new THREE.InstancedMesh(coneGeo, coneMat, cones.length), new THREE.InstancedMesh(bandGeo, mats.light, cones.length)]; cm.forEach((m) => { m.frustumCulled = false; m.castShadow = true; toys.add(m); });
   let coneDirty = true, strike = 0;
   const placeCones = () => { cones.forEach((c, i) => { O.position.set(c.x, c.y, c.z); O.rotation.set(c.r * Math.cos(c.a), 0, c.r * Math.sin(c.a)); O.scale.setScalar(1); O.updateMatrix(); cm.forEach((m) => m.setMatrixAt(i, O.matrix)); }); cm.forEach((m) => { m.instanceMatrix.needsUpdate = true; }); };
 
@@ -65,21 +43,20 @@ export function createPlay(world, hooks) { // hooks: say(text, seconds), sound, 
 
   /* ---------- laps and drifts ---------- */
   const lap = { on: false, t: 0, dist: 0, best: store.get('best', 0) }; let prev = null, drift = 0, driftHold = 0, air = 0, bestDrift = store.get('drift', 0);
-  const best = document.querySelector('#lap'), bar = document.querySelector('#letters'); bar.innerHTML = [...WORD].map((c) => `<span>${c}</span>`).join('');
-  const showLetters = () => { [...bar.children].forEach((e, i) => e.classList.toggle('got', found.has(i))); bar.setAttribute('aria-label', `${found.size} of 7 letters found`); }; showLetters();
+  const best = document.querySelector('#lap');
   let shown = '';
   const showLap = (extra) => { const s = extra || (lap.on ? `Lap <b>${clockText(lap.t)}</b>` + (lap.best ? ` Best ${clockText(lap.best)}` : '') : ''); if (s !== shown) best.innerHTML = shown = s; }; showLap();
 
   return {
-    groundAt, lap, found, ramps, letters, cones,
-    setPalette(p) { edge.color.set(p.accent); smokeMat.uniforms.c.value.set('#ffffff').lerp(new THREE.Color(p.w.haze), .35); },
-    setNight(k) { face.emissiveIntensity = .35 + k * .6; smokeMat.uniforms.c.value.multiplyScalar(1); },
+    groundAt, lap, ramps, cones,
+    setFree(on) { free = toys.visible = on; prev = null; lap.on = false; drift = 0; showLap(); },
+    setPalette(p) { smokeMat.uniforms.c.value.set('#ffffff').lerp(new THREE.Color(p.w.haze), .35); },
     jumped() { prev = null; lap.on = false; drift = 0; lastWheel[0] = lastWheel[1] = null; showLap(); },
-    landed(t) { if (t > .45) hooks.say(`${t.toFixed(1)} seconds in the air`, 2.2); },
+    landed(t) { if (free && t > .45) hooks.say(`${t.toFixed(1)} seconds in the air`, 2.2); },
     update(dt, D, H) {
       smokeMat.uniforms.h.value = H * 1.2;
       // lap: only counts when you drove all of it yourself
-      const rel = wrap(D.s - S.START); if (prev != null) {
+      const rel = wrap(D.s - S.START); if (free && prev != null) {
         const ds = wrap(rel - prev); if (Math.abs(ds) > 25) lap.on = false; else {
           if (lap.on) { lap.t += dt; lap.dist += ds; }
           if (prev < 0 && rel >= 0 && prev > -25) {
@@ -90,17 +67,8 @@ export function createPlay(world, hooks) { // hooks: say(text, seconds), sound, 
       }
       prev = rel; if (D.auto) lap.on = false;
 
-      for (const o of letters) {
-        if (found.has(o.i)) { if (o.fly > 0) { o.fly -= dt * 1.6; o.g.position.y += dt * 9; o.g.rotation.y += dt * 14; o.g.scale.setScalar(Math.max(.01, o.fly)); if (o.fly <= 0) o.g.visible = false; } continue; }
-        o.g.rotation.y = o.face + Math.sin(performance.now() / 700 + o.i) * .55; o.g.position.y = o.y + Math.sin(performance.now() / 420 + o.i) * .12;
-        if (Math.abs(wrap(D.s - o.s)) < 6 && Math.hypot(o.g.position.x - D.x, o.g.position.z - D.z) < (o.high ? 3 : 2.5) && (!o.high || D.y > .7)) {
-          found.add(o.i); o.fly = 1; o.ring.visible = false; store.set('letters', [...found]); showLetters(); hooks.sound.ding(found.size);
-          if (found.size === 7) hooks.onWord(); else hooks.say(`Found ${WORD[o.i]}. ${7 - found.size} to go.`, 2.6);
-        }
-      }
-
       const cs = Math.cos(D.h), sn = Math.sin(D.h);
-      for (const c of cones) {
+      if (free) for (const c of cones) {
         const dx = c.x - D.x, dz = c.z - D.z, f = dx * cs - dz * sn, r = dx * sn + dz * cs;
         if (Math.abs(f) < 2.35 && Math.abs(r) < 1.15 && D.y < .8 && c.y < 1 && Math.abs(D.v) > 1.5 && c.hit < 20) {
           const v = Math.abs(D.v); if (!c.hit) { hooks.sound.knock(); if (c.set === 'pins' && ++strike === 10) hooks.say('Strike! All ten cones.', 3); }
@@ -123,7 +91,7 @@ export function createPlay(world, hooks) { // hooks: say(text, seconds), sound, 
       });
       if (pi) { for (let i = 0; i < PN; i++) { const p = pv[i]; if (p.life <= 0) { pa[i] = 0; continue; } p.life -= dt * .42; pa[i] = Math.max(0, p.life); pz[i] += dt * 2.6; pp[i * 3] += p.x * dt; pp[i * 3 + 1] += p.y * dt; pp[i * 3 + 2] += p.z * dt; } pg.attributes.position.needsUpdate = pg.attributes.al.needsUpdate = pg.attributes.sz.needsUpdate = true; }
       hooks.sound.slide(sliding ? Math.min(1, D.slide * 1.8) : lock ? .4 : 0);
-      if (sliding && !D.rough) { drift += D.slide * Math.abs(D.v) * dt * 14; driftHold = .7; } else if (driftHold > 0 && (driftHold -= dt) <= 0) {
+      if (free && sliding && !D.rough) { drift += D.slide * Math.abs(D.v) * dt * 14; driftHold = .7; } else if (driftHold > 0 && (driftHold -= dt) <= 0) {
         const p = Math.round(drift / 10) * 10; if (p >= 60) { const rec = p > bestDrift; if (rec) { bestDrift = p; store.set('drift', p); } hooks.say(rec && p > 100 ? `Drift ${p}. Your longest yet.` : `Drift ${p}`, 2.4); } drift = 0;
       }
       showLap(drift > 30 ? `Drift <b>${Math.round(drift / 10) * 10}</b>` : '');

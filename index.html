@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Prakhar Bhardwaj</title>
-<meta name="description" content="Prakhar Bhardwaj's portfolio is a sports car. Unlock it, sit inside, open the engine and drive a road where each project is a place. AI and Python projects, experience and contact.">
+<meta name="description" content="Prakhar Bhardwaj's portfolio is a sports car. Sit inside and open the engine to meet me, then drive a road that stops at each of my projects. AI and Python projects, experience and contact.">
 <meta property="og:title" content="Prakhar Bhardwaj">
 <meta property="og:description" content="A portfolio you unlock, climb into and drive.">
 <meta property="og:type" content="website">
@@ -24,7 +24,7 @@
 
 <div id="intro">
   <h1>Prakhar Bhardwaj</h1>
-  <p>AI and Python developer. See my projects in the showroom, or drive out to each one.</p>
+  <p>AI and Python developer. The car tells you about me. The road takes you to my projects.</p>
   <button id="unlock" class="fob" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11V8a6 6 0 0 1 11.500-2.400M5 11h14v9H5z" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"/></svg>
     <span>Getting it ready</span>
@@ -43,23 +43,24 @@
 
 <nav id="dock" aria-label="Parts of the car">
   <button data-go="outside">Outside</button>
-  <button data-go="projects" class="hot">Projects<small>See them all</small></button>
   <button data-go="cockpit">Cockpit<small>About me</small></button>
   <button data-go="engine">Engine<small>Skills</small></button>
   <button data-go="boot">Boot<small>Experience</small></button>
-  <button data-go="drive" class="hot">Drive<small>Visit each one</small></button>
+  <button data-go="drive" class="hot">Drive<small>See my projects</small></button>
 </nav>
 
 <div id="drive-ui">
   <div id="route">
     <svg id="map" aria-hidden="true"></svg>
     <div id="stops" role="group" aria-label="Go to a project"></div>
+    <p id="progress"></p>
   </div>
   <p id="next"></p>
   <p id="speed"><b>0</b> km/h</p>
-  <div id="game"><p id="letters" role="img"></p><p id="lap"></p></div>
+  <p id="lap"></p>
   <div class="modes">
     <button data-do="auto" aria-pressed="false">Autopilot</button>
+    <button data-do="free" aria-pressed="false" hidden>Free drive</button>
     <button data-do="night" aria-pressed="false">Night</button>
     <button data-do="camera">Driver’s view</button>
     <button data-go="outside"><span class="wide">Back to s</span><span class="slim">S</span>tudio</button>

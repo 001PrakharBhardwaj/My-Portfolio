@@ -3,7 +3,7 @@ import { createCar } from './car.js';
 import { createWorld } from './world.js';
 import { createStudio } from './studio.js';
 import { studioEnv, skyEnv } from './env.js';
-import { poster, TITLES } from './posters.js';
+import { poster } from './posters.js';
 import { sound } from './sound.js';
 import { createPlay, store } from './play.js';
 
@@ -47,7 +47,6 @@ function boot() {
   const key = new THREE.DirectionalLight(0xffffff, 0); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .02;
   scene.add(key, key.target);
   const beam = new THREE.SpotLight(0xfff2dc, 0, 75, .52, .7, 1.1); beam.position.set(2.1, .75, 0); beam.target.position.set(16, -.6, 0); car.group.add(beam, beam.target);
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(4.3, 1.05, 1.9)); hull.position.y = .6; hull.updateMatrixWorld(); // stands in for the car when a click lands behind it
   const shadowSize = (k) => { const c = key.shadow.camera; c.left = c.bottom = -k; c.right = c.top = k; c.near = 1; c.far = 160; c.updateProjectionMatrix(); };
 
   const room = createStudio(touch, [car.cabin, car.engine]), studio = room.group, mirror = room.mirror; scene.add(studio);
@@ -58,10 +57,8 @@ function boot() {
 
   /* ---------- paint ---------- */
   let view = 'locked';
-  const play = createPlay(world, { say: (m, s) => toast(m, s), sound, onWord() {
-    if (PAINTS.length < 6) { PAINTS.push(SECRET); addPaint(SECRET, 5); } paint(5); sound.ding(9); toast('That’s my name. You’ve unlocked a secret paint.', 7);
-  } });
-  if (play.found.size === 7) PAINTS.push(SECRET);
+  const play = createPlay(world, { say: (m, s) => toast(m, s), sound });
+  if (store.get('toured', false) || store.get('letters', []).length === 7) PAINTS.push(SECRET); // earned by visiting every project (once, by finding seven letters)
   let nightGoal = 0, night = 0;
   let pal = PAINTS[0], env, lit = 0, litGoal = 0;
   const moon = new THREE.Color('#8fa4ff'); let nightSet = null;
@@ -117,7 +114,6 @@ function boot() {
 
   function go(name) {
     if (name === 'drive') return startDrive();
-    if (name === 'projects') { if (view === 'outside') return panel('projects'); go('outside'); after(view === 'drive' ? .1 : 1.2, () => view === 'outside' && panel('projects')); return; }
     if (view === 'drive') return leaveDrive(name);
     if (name === view) { if (V[name].panel) panel(V[name].panel); return; }
     const from = view; setView(name);
@@ -141,21 +137,14 @@ function boot() {
 
   /* ---------- panel and small messages ---------- */
   const box = $('#panel'); let shown = null;
-  const openProject = (id) => { sound.click(); const s = room.screens.find((o) => o.id === id); if (view === 'outside' && s) { const d = s.angle + Math.PI - gYaw; gYaw += Math.atan2(Math.sin(d), Math.cos(d)); idle = 0; } // swing round to face its screen
-    panel(id, { label: id === 'more' || id === 'contact' ? 'Take the drive' : `Drive to ${TITLES[id][0]}`, run: () => startDrive(id) }); };
-  function projectList() {
-    const s = document.createElement('section'); s.innerHTML = '<h2>Projects</h2><div class="cards"></div>';
-    for (const id of ['cineva', 'phishguard', 'cird', 'proctoring', 'more']) { const b = document.createElement('button'), [t, d] = TITLES[id]; b.innerHTML = '<b></b><span></span>'; b.prepend(poster(id, 480, 300).canvas); $('b', b).textContent = t; $('span', b).textContent = d; b.onclick = () => openProject(id); s.lastChild.append(b); }
-    return s;
-  }
   function panel(id, next) {
     shown = id; body.classList.toggle('paneled', !!id); box.hidden = !id; if (!id) { box.replaceChildren(); return; }
-    const s = id === 'projects' ? projectList() : $(`#text [data-panel="${id}"]`).cloneNode(true);
-    $$('#dock button').forEach((b) => b.setAttribute('aria-current', id === 'projects' ? b.dataset.go === 'projects' : b.dataset.go === view));
+    const s = $(`#text [data-panel="${id}"]`).cloneNode(true);
     const x = Object.assign(document.createElement('button'), { className: 'close', textContent: '×', ariaLabel: 'Close' });
-    x.onclick = () => { closed = id; panel(null); };
+    x.onclick = () => { closed = id; panel(null); if (view === 'drive' && D.hold) toast(touch ? 'Hold Go to drive on' : 'Press W to drive on'); };
     box.replaceChildren(x, s); box.scrollTop = 0; box.style.animation = 'none'; box.offsetWidth; box.style.animation = '';
-    if (next) { const n = Object.assign(document.createElement('button'), { className: 'on', textContent: next.label }); n.onclick = next.run; box.append(n); }
+    const foot = document.createElement('div'); foot.className = 'foot'; if (next) box.append(foot);
+    for (const n0 of next || []) { const n = Object.assign(document.createElement('button'), { className: 'on', textContent: n0.label }); n.onclick = n0.run; foot.append(n); }
     $$('a[href^=http], a[href$=pdf]', box).forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; });
   }
   let toastT; const toast = (m, s = 3.6) => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), s * 1000); };
@@ -171,13 +160,12 @@ function boot() {
     ['outside', [-.38, .70, .97], [0, 0, 1], 'Doors', doorsToggle], ['outside', [-.38, .70, -.97], [0, 0, -1], 'Doors', doorsToggle],
     ['outside', [.30, 1.04, .30], [.2, 1, .5], 'Get in', () => go('cockpit')], ['outside', [-1.2, 1.0, 0], [-.4, 1, 0], 'Engine', () => go('engine')],
     ['outside', [1.6, .66, 0], [.6, .8, 0], 'Boot', () => go('boot')], ['outside', [2.0, .5, -.66], [1, .2, -.5], 'Lights', () => { beams = !beams; car.lights(beams); sound.click(); }],
-    ...room.screens.map(({ id, at }) => ['outside', at.toArray(), [-at.x, 0, -at.z], 'Open', () => openProject(id), null, `Open ${TITLES[id][0]}`]),
     ['cockpit', [.46, .872, .30], null, 'About me', () => panel('about')], ['cockpit', [.44, .79, -.10], null, 'Education', () => panel('education')],
-    ['cockpit', [.33, .47, 0], null, 'Start the engine', () => go('drive')], ['cockpit', [.35, .50, -.42], null, 'Passenger seat', () => panel('contact')],
+    ['cockpit', [.33, .47, 0], null, 'Drive to my projects', () => go('drive')], ['cockpit', [.35, .50, -.42], null, 'Passenger seat', () => panel('contact')],
     ['boot', [1.40, .45, -.12], null, 'Experience', () => panel('experience')], ['boot', [1.50, .45, .27], null, 'Resume', () => open('assets/Prakhar-Bhardwaj-Resume.pdf', '_blank', 'noopener')],
     ...['Languages', 'Machine learning', 'Computer vision', 'Generative AI', 'Backend and web', 'Tools'].map((n, i) => ['engine', null, null, n, () => { if (shown !== 'skills') panel('skills'); lightCylinder(i); sound.click(); }, i]),
-  ].map(([v, p, n, label, run, cyl, aria]) => {
-    const el = document.createElement('button'); el.className = 'spot off'; el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = label; if (aria) el.ariaLabel = aria; el.onclick = run; $('#spots').append(el);
+  ].map(([v, p, n, label, run, cyl]) => {
+    const el = document.createElement('button'); el.className = 'spot off'; el.innerHTML = '<i></i><span></span>'; el.lastChild.textContent = label; el.onclick = run; $('#spots').append(el);
     return { v, p: p && V3(...p), n: n && V3(...n).normalize(), el, cyl };
   });
   const tmp = V3(0, 0, 0), tmp2 = V3(0, 0, 0);
@@ -197,25 +185,24 @@ function boot() {
   }
 
   /* ---------- driving ---------- */
-  const D = { x: 0, z: 0, h: 0, v: 0, s: 0, side: 0, steer: 0, auto: false, inside: false, hold: null, seen: new Set(), told: new Set(), roll: 0, dip: 0, gaze: 0, y: 0, vy: 0, m: 0, air: 0, pitch: 0, slide: 0, locked: false, rough: false };
+  const D = { x: 0, z: 0, h: 0, v: 0, s: 0, side: 0, steer: 0, auto: false, inside: false, hold: null, seen: new Set(), told: new Set(), roll: 0, dip: 0, gaze: 0, y: 0, vy: 0, m: 0, air: 0, pitch: 0, slide: 0, locked: false, rough: false, free: false, held: 0, ready: false, show: 0, pose: null };
+  const visited = new Set(), CRUISE = 19, SLOW = 8.5; // metres a second: between projects, and beside one
   const keys = {}; const fwd = V3(1, 0, 0); let closed = null, named = null, camYaw = 0;
   const veil = (f) => { $('#fade').classList.add('on'); setTimeout(() => { f(); setTimeout(() => $('#fade').classList.remove('on'), 90); }, calm ? 0 : 400); };
   const wrap = (d) => ((d % world.L) + world.L * 1.5) % world.L - world.L / 2;
-  function putCar(s) { const p = world.at(s, -2.6); Object.assign(D, { x: p.x, z: p.z, h: world.headingAt(s), s, side: -2.6, v: 0, steer: 0, hold: null, m: world.headingAt(s), y: 0, vy: 0, air: 0, pitch: 0, slide: 0 }); play.jumped(); camYaw = D.h; camera.position.set(p.x, 3, p.z); D.snap = true; }
+  function putCar(s) { body.classList.remove('held'); const p = world.at(s, -2.6); Object.assign(D, { x: p.x, z: p.z, h: world.headingAt(s), s, side: -2.6, v: 0, steer: 0, hold: null, show: 0, m: world.headingAt(s), y: 0, vy: 0, air: 0, pitch: 0, slide: 0 }); play.jumped(); camYaw = D.h; camera.position.set(p.x, 3, p.z); D.snap = true; }
   const insideShadows = (on) => [car.cabin, car.engine].forEach((g) => g.traverse((o) => { if (o.isMesh) o.castShadow = on; })); // hidden by the body on the road
-  let hintT;
   function startDrive(to) {
     if (view === 'drive') return;
     sound.start(); panel(null); goal.doorR = goal.doorL = goal.bonnet = goal.deck = 0;
     setTimeout(() => veil(() => {
       Object.assign(car.state, goal); move = null; later.length = 0; setView('drive'); insideShadows(false); studio.visible = false; world.group.visible = true;
-      surround(); scene.fog = new THREE.Fog(pal.bg, 60, 780); scene.fog.color.copy(world.horizon); shadowSize(26); D.seen.clear(); D.inside = false; setAuto(touch || !!to); const st = world.stops.find((o) => o.id === to); if (st) { D.seen = new Set(world.stops.filter((o) => o !== st).map((o) => o.id)); putCar(st.s - 62); D.v = 14; } else putCar(world.S.START - 24); renderer.shadowMap.needsUpdate = true;
-      toast(to ? 'Autopilot is taking you there. Press W to take the wheel.' : touch ? 'It’s driving itself. Turn off Autopilot to take the wheel.' : 'W or ↑ to go, A and D or ← → to steer, S to brake. Stop at the signs to see each project.', 7);
-      if (!touch && play.found.size < 7) hintT = setTimeout(() => view === 'drive' && !D.auto && toast('Seven letters are hidden on this road. Find them all for a secret paint.', 6), 50000);
+      surround(); scene.fog = new THREE.Fog(pal.bg, 60, 780); scene.fog.color.copy(world.horizon); shadowSize(26); D.seen.clear(); D.inside = false; setFree(false); setAuto(touch || !!to); const st = world.stops.find((o) => o.id === to); if (st) { D.seen = new Set(world.stops.filter((o) => o !== st).map((o) => o.id)); putCar(st.s - 62); D.v = 14; } else putCar(world.S.START - 24); renderer.shadowMap.needsUpdate = true;
+      toast(D.auto ? 'Sit back. The car stops at each project for you.' : 'W or ↑ to go, A and D or ← → to steer. The car stops at each project for you.', 6);
     }), calm ? 0 : 900);
   }
   function leaveDrive(name = 'outside') {
-    sound.stop(); clearTimeout(hintT); $('#toast').classList.remove('show');
+    sound.stop(); $('#toast').classList.remove('show');
     veil(() => {
       panel(null); insideShadows(true); studio.visible = true; world.group.visible = false; scene.fog = null; shadowSize(4.2); hemi.intensity = 0; beam.intensity = 0; off.x = off.y = 0;
       car.group.position.set(0, 0, 0); car.group.rotation.set(0, 0, 0); D.v = 0; D.steer = 0; car.wheels.forEach((w) => { w.hub.rotation.y = w.s < 0 ? Math.PI : 0; }); car.steer.rotation.x = 0;
@@ -223,10 +210,22 @@ function boot() {
       if (name !== 'outside') go(name);
     });
   }
-  const setAuto = (on) => { D.auto = on; if (!on) D.hold = null; $('[data-do=auto]').setAttribute('aria-pressed', on); };
-  const travel = (st) => veil(() => { D.seen = new Set(world.stops.filter((o) => o !== st).map((o) => o.id)); panel(null); closed = null; putCar(st.s - 62); setAuto(true); D.v = 17; });
-  const driveOn = () => { D.seen.add(D.hold?.id); if (D.seen.size >= world.stops.length) D.seen.clear(), D.seen.add(D.hold?.id); D.hold = null; closed = shown; panel(null); };
-  world.stops.forEach((st) => { const b = document.createElement('button'); b.textContent = st.name; b.onclick = () => { b.blur(); travel(st); }; $('#stops').append(b); st.btn = b; });
+  const setAuto = (on) => { D.auto = on; if (!on) D.hold = null, body.classList.remove('held'); $('[data-do=auto]').setAttribute('aria-pressed', on); };
+  const travel = (st) => veil(() => { D.seen = new Set(world.stops.filter((o) => o !== st).map((o) => o.id)); panel(null); closed = null; putCar(st.s - 62); setFree(false); setAuto(true); D.v = 14; });
+  const driveOn = () => { D.seen.add(D.hold?.id); if (D.seen.size >= world.stops.length) D.seen.clear(), D.seen.add(D.hold?.id); D.hold = null; body.classList.remove('held'); closed = shown; panel(null); };
+  function setFree(on) { D.free = on; play.setFree(on); $('[data-do=free]').setAttribute('aria-pressed', on); $('#progress').hidden = on; if (on) { if (D.hold) driveOn(); setAuto(false); toast('No speed limit now. Hold Space in a corner to drift, and cross the start line to time a lap.', 6); } }
+  const counted = () => { $('#progress').textContent = `${visited.size} of ${world.stops.length} stops seen`; world.stops.forEach((o) => o.btn.classList.toggle('done', visited.has(o.id))); };
+  function arrive(st) { // the car has pulled up: the camera goes to the screen and its demo starts over
+    D.v = 0; D.hold = st; D.held = 0; D.ready = false; D.pose = st.show; closed = null; st.demo?.restart(); body.classList.add('held'); $('#toast').classList.remove('show');
+    const i = world.stops.indexOf(st), next = world.stops[(i + 1) % world.stops.length], first = !visited.has(st.id); visited.add(st.id); counted();
+    const buttons = [{ label: i === world.stops.length - 1 ? 'Go round again' : next.id === 'contact' ? 'Drive on to the last stop' : `Drive on to ${next.id === 'more' ? 'more projects' : next.name}`, run: driveOn }];
+    if (visited.size === world.stops.length) {
+      $('[data-do=free]').hidden = false; buttons.push({ label: 'Free drive, no speed limit', run: () => setFree(true) });
+      if (first) { store.set('toured', true); if (!PAINTS.includes(SECRET)) { PAINTS.push(SECRET); addPaint(SECRET, 5); } sound.ding(9); toast('You’ve seen every project. That unlocks a secret paint and free drive.', 8); }
+    } else if (first) sound.ding(visited.size);
+    panel(st.id, buttons);
+  }
+  world.stops.forEach((st) => { const b = document.createElement('button'); b.textContent = st.name; b.onclick = () => { b.blur(); travel(st); }; $('#stops').append(b); st.btn = b; }); counted();
   { // map
     const xs = world.points.map((p) => p.x), zs = world.points.map((p) => p.z), a = Math.min(...xs), b = Math.min(...zs);
     const m = $('#map'); m.setAttribute('viewBox', `${a - 12} ${b - 12} ${Math.max(...xs) - a + 24} ${Math.max(...zs) - b + 24}`);
@@ -238,16 +237,20 @@ function boot() {
     let gas = keys.gas ? 1 : 0, brake = keys.brake ? 1 : 0, st = (keys.left ? 1 : 0) - (keys.right ? 1 : 0), hand = keys.hand ? 1 : 0;
     if (D.auto && (gas || brake || st || hand) && !D.hold) { setAuto(false); toast('You have the wheel'); }
     const slope = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-    let target = null;
+    // the tour sets the pace: brisk between projects, slow beside them, and a stop at each new one
+    const ahead0 = D.free ? null : world.stops.filter((o) => !D.seen.has(o.id)).map((o) => ({ o, d: wrap(o.s - D.s) })).filter((q) => q.d > -3).sort((a, b) => a.d - b.d)[0], target = ahead0?.o;
+    let limit = D.free ? 25 : CRUISE; // 25 is only for autopilot
+    if (!D.free) for (const o of world.stops) { const d = wrap(o.s - D.s), past = o.id === 'more' ? -72 : -14; if (d > past && d < 160) limit = Math.min(limit, Math.sqrt(SLOW * SLOW + 2 * 5 * Math.max(0, d - 72))); }
+    if (ahead0) limit = Math.min(limit, Math.sqrt(Math.max(0, 2 * 5 * (ahead0.d - .4))));
+    if (D.hold) { D.held += dt; if (!keys.gas) D.ready = true; else if (D.ready && D.held > .8) { driveOn(); setAuto(false); } if (D.hold) { limit = 0; st = hand = 0; } }
+    const hold = (want) => { gas = D.v < want - .3 ? .85 : 0; brake = D.v > want + .4 || want < .8 ? Math.min(1, .25 + (D.v - want) * .3) : 0; };
+    if (ahead0 && ahead0.d < 1.6 && D.v < 2 && D.v >= 0 && !D.hold) arrive(ahead0.o);
     if (D.auto) {
-      const next = world.stops.filter((o) => !D.seen.has(o.id)).map((o) => ({ o, d: wrap(o.s - D.s) })).filter((q) => q.d > -3).sort((a, b) => a.d - b.d)[0];
-      let want = 25; if (next) { want = Math.min(want, Math.sqrt(Math.max(0, 2 * 6.5 * (next.d - .4)))); target = next.o; }
-      if (D.hold) want = 0;
-      gas = D.v < want - .3 ? .85 : 0; brake = D.v > want + .4 || want < .8 ? Math.min(1, .25 + (D.v - want) * .3) : 0;
+      hold(D.hold ? 0 : limit);
       const p = world.at(D.s + 7 + D.v * .5, -2.6); const e = slope(Math.atan2(-(p.z - D.z), p.x - D.x) - D.h);
       D.steer += (THREE.MathUtils.clamp(e * 1.5, -.5, .5) - D.steer) * Math.min(1, dt * 9);
-      if (next && next.d < 1.6 && D.v < 2 && !D.hold) { D.v = 0; D.hold = next.o; closed = null; panel(next.o.id, { label: next.o.id === 'contact' ? 'Go round again' : 'Drive on', run: driveOn }); }
     } else {
+      if (D.hold) hold(0); else if (!D.free && D.v > limit - .3) { gas = 0; if (D.v > limit + .4) brake = Math.max(brake, Math.min(1, .15 + (D.v - limit) * .25)); }
       const max = .5 / (1 + D.v * .19); D.steer += (st * max - D.steer) * Math.min(1, dt * (st ? 5 : 8));
       const e = slope(world.headingAt(D.s + D.v * .35) - D.h); // a light hand from the road
       if (Math.abs(e) < 1.1 && D.v > 3 && !hand && !D.air && D.slide < .12) D.h += e * dt * (st ? .5 : 1.9);
@@ -278,10 +281,10 @@ function boot() {
 
     const here = world.stops.find((o) => Math.abs(wrap(o.s + 6 - D.s)) < 30);
     if (!here) { closed = null; named = null; if (!D.hold && shown) panel(null); }
-    else if (!D.auto) { if (D.v < 13 && shown !== here.id && closed !== here.id) panel(here.id); else if (D.v >= 13 && named !== here.id && !shown && !D.told.has(here.id)) { named = here.id; D.told.add(here.id); toast(`${here.name}: slow down to take a look`); } }
-    { const n = world.stops.map((o) => ({ o, d: wrap(o.s + 6 - D.s) })).map((q) => ({ o: q.o, d: q.d < -30 ? q.d + world.L : q.d })).sort((a, b) => a.d - b.d)[0], t = here || shown ? '' : `Next: <b>${n.o.name}</b> ${Math.max(10, Math.round(n.d / 10) * 10)} m`; if (t !== ahead) $('#next').innerHTML = ahead = t; }
+    else if (D.free) { if (D.v < 13 && shown !== here.id && closed !== here.id) panel(here.id); else if (D.v >= 13 && named !== here.id && !shown && !D.told.has(here.id)) { named = here.id; D.told.add(here.id); toast(`${here.name}: slow down to take a look`); } }
+    { const n = world.stops.map((o) => ({ o, d: wrap(o.s + 6 - D.s) })).map((q) => ({ o: q.o, d: q.d < -30 ? q.d + world.L : q.d })).sort((a, b) => a.d - b.d)[0], t = D.free || here || shown ? '' : `Next: <b>${n.o.name}</b> ${Math.max(10, Math.round(n.d / 10) * 10)} m`; if (t !== ahead) $('#next').innerHTML = ahead = t; }
     world.stops.forEach((o) => o.btn.setAttribute('aria-current', o === (here || target)));
-    world.update(dt, { pos: car.group.position, s: D.s, v: Math.abs(D.v), holding: D.auto && (target || D.hold)?.id === 'phishguard' }, () => { sound.shutter(); if (!calm) { const f = $('#fade'); f.classList.add('flash'); setTimeout(() => f.classList.remove('flash'), 70); } });
+    world.update(dt, { pos: car.group.position, s: D.s, v: Math.abs(D.v), holding: (D.hold || target)?.id === 'phishguard' }, () => { sound.shutter(); if (!calm) { const f = $('#fade'); f.classList.add('flash'); setTimeout(() => f.classList.remove('flash'), 70); } });
     me.setAttribute('cx', D.x); me.setAttribute('cy', D.z);
 
     // chase camera, or the driver's own eyes
@@ -299,6 +302,13 @@ function boot() {
         c.lerp(n, D.gaze * (tall ? .42 : .62)).normalize(); ct.copy(camera.position).addScaledVector(c, 10); camera.fov += D.gaze * 7;
       }
     }
+    D.show = Math.min(1, Math.max(0, D.show + (D.hold ? dt / 1.7 : -dt / 1.1))); if (calm) D.show = D.hold ? 1 : 0;
+    if (D.show > 0 && D.pose) { // over to the project's screen, sized to fill whatever the panel leaves free
+      const k = ease(D.show), { from, to, w, h } = D.pose, far = from.distanceTo(to), fw = tall ? W - 24 : W - (shown ? box.offsetWidth : 0) - 270, fh = tall ? H * (shown ? .29 : .5) : H - 150;
+      tmp.copy(from); if (!calm) { tmp.y += Math.sin(D.held * .35) * .25; tmp.x += Math.sin(D.held * .22) * .5; }
+      const fov = 2 * Math.atan(Math.max(h * H / fh, w * H / Math.max(200, fw)) / 2 / far) * 180 / Math.PI;
+      camera.position.lerp(tmp, k); ct.lerp(to, k); camera.fov += (fov - camera.fov) * k;
+    }
   }
   let gYawDrive = 0, ahead = '';
 
@@ -306,10 +316,10 @@ function boot() {
   const MAP = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'hand', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
   addEventListener('keydown', (e) => {
     if (root.classList.contains('reading')) return;
-    if (e.key === 'Escape' && shown) { closed = shown; if (D.hold) driveOn(); else panel(null); }
+    if (e.key === 'Escape' && shown) { closed = shown; panel(null); if (D.hold) toast('Press W to drive on'); }
     if (view !== 'drive' || e.ctrlKey || e.metaKey) return;
     if (e.code === 'Space' && document.activeElement?.closest?.('button,a')) return;
-    if (MAP[e.code]) { if (D.hold && MAP[e.code] === 'gas') { driveOn(); setAuto(false); } keys[MAP[e.code]] = true; e.preventDefault(); }
+    if (MAP[e.code]) { keys[MAP[e.code]] = true; e.preventDefault(); }
     if (e.code === 'KeyC') $('[data-do=camera]').click();
     if (e.code === 'KeyN' && !e.repeat) $('[data-do=night]').click();
     if (e.code === 'KeyH' && !e.repeat) sound.horn();
@@ -318,12 +328,10 @@ function boot() {
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   $$('#pedals button').forEach((b) => { const k = b.dataset.key; b.onpointerdown = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); keys[k] = true; }; b.onpointerup = b.onpointercancel = () => { keys[k] = false; }; b.oncontextmenu = (e) => e.preventDefault(); });
   const fingers = new Map(); let pinch = 0;
-  let press = null; const aim = new THREE.Raycaster();
-  const screenAt = (e) => { if (view !== 'outside' || move) return; aim.setFromCamera(new THREE.Vector2(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2), camera); const h = aim.intersectObjects([...room.screens.filter((s) => s.pic.parent.visible).map((s) => s.pic), hull], false)[0]; return h?.object.userData.id; };
-  canvas.onpointerdown = (e) => { press = [e.clientX, e.clientY]; fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); };
-  canvas.onpointerup = canvas.onpointercancel = (e) => { if (e.type === 'pointerup' && press && Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 6) { const id = screenAt(e); if (id) openProject(id); } fingers.delete(e.pointerId); pinch = 0; };
+  canvas.onpointerdown = (e) => { fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointerup = canvas.onpointercancel = (e) => { fingers.delete(e.pointerId); pinch = 0; };
   canvas.onpointermove = (e) => {
-    const f = fingers.get(e.pointerId); if (!f && view === 'outside' && e.pointerType === 'mouse') canvas.style.cursor = screenAt(e) ? 'pointer' : ''; if (!f || view === 'locked') return; const dx = e.clientX - f[0], dy = e.clientY - f[1]; f[0] = e.clientX; f[1] = e.clientY; idle = 0;
+    const f = fingers.get(e.pointerId); if (!f || view === 'locked') return; const dx = e.clientX - f[0], dy = e.clientY - f[1]; f[0] = e.clientX; f[1] = e.clientY; idle = 0;
     if (fingers.size > 1) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom = THREE.MathUtils.clamp(zoom * pinch / d, .62, 1.3); pinch = d; return; }
     if (view === 'drive') { gYawDrive = THREE.MathUtils.clamp(gYawDrive - dx * .006, -3, 3); return; }
     const v = V[view], k = v.seat ? .0032 : .0055;
@@ -335,7 +343,8 @@ function boot() {
     if (b.dataset.go) { sound.click(); go(b.dataset.go); }
     const d = b.dataset.do;
     if (d === 'sound') { const on = sound.toggle(); b.textContent = on ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', on); }
-    if (d === 'auto') { b.blur(); if (D.hold) driveOn(); setAuto(!D.auto); if (D.auto) { gYawDrive = 0; if (D.seen.size >= world.stops.length) D.seen.clear(); } }
+    if (d === 'free') { b.blur(); setFree(!D.free); }
+    if (d === 'auto') { b.blur(); if (D.free) setFree(false); if (D.hold) driveOn(); setAuto(!D.auto); if (D.auto) { gYawDrive = 0; if (D.seen.size >= world.stops.length) D.seen.clear(); } }
     if (d === 'night') { b.blur(); nightGoal = nightGoal ? 0 : 1; b.setAttribute('aria-pressed', !!nightGoal); sound.click(); }
     if (d === 'camera') { b.blur(); D.inside = !D.inside; b.textContent = D.inside ? 'Chase view' : 'Driver’s view'; }
   });
@@ -348,11 +357,11 @@ function boot() {
     for (let i = 0; i < flash; i++) { after(i * .28, () => car.blink(true)); after(i * .28 + .15, () => car.blink(false)); }
     after(quiet ? 0 : .62, () => { car.lights(true); litGoal = 1; go('outside'); });
   }
-  $('#unlock').onclick = () => unlock(false); $('#jump').onclick = () => { unlock(true); after(1.9, () => go('projects')); };
+  $('#unlock').onclick = () => unlock(false); $('#jump').onclick = () => { unlock(true); after(.7, () => startDrive('cineva')); };
 
   // the same drawings, for the panels and the text version
   document.fonts?.ready.then(() => [['phishguard', 'A web address with https, www and the path crossed out. Three models read what is left and give a risk score.'], ['cird', 'A non-disclosure agreement with six clauses marked. One is missing and one needs review.'], ['proctoring', 'A webcam picture with boxes around a student, a phone and an extra person.']].forEach(([id, alt]) => {
-    const f = document.createElement('figure'); f.innerHTML = '<img width="1024" height="600"><figcaption>Illustration</figcaption>'; f.firstChild.src = poster(id, 1024, 600).canvas.toDataURL('image/webp', .9); f.firstChild.alt = alt; $(`#text [data-panel=${id}] .lead`).after(f);
+    const f = document.createElement('figure'); f.innerHTML = '<img width="1024" height="600"><figcaption>Illustration</figcaption>'; f.firstChild.src = poster(id, 1024, 600).toDataURL('image/webp', .9); f.firstChild.alt = alt; $(`#text [data-panel=${id}] .lead`).after(f);
   }));
 
   /* ---------- frame ---------- */
@@ -369,7 +378,7 @@ function boot() {
     for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) later.splice(i, 1)[0].f();
     lit += (litGoal - lit) * Math.min(1, dt * (calm ? 60 : 2.6));
     const driving = view === 'drive', was = night; night += Math.sign(nightGoal - night) * Math.min(Math.abs(nightGoal - night), dt / (calm ? .01 : 1.8));
-    if (night !== was || driving !== nightSet) { nightSet = driving; world.setNight(night); play.setNight(night); if (scene.fog) scene.fog.color.copy(world.horizon); key.color.set(driving ? pal.w.light : 0xffffff).lerp(moon, driving ? night : 0); car.setGlare(driving ? night : 0); }
+    if (night !== was || driving !== nightSet) { nightSet = driving; world.setNight(night); if (scene.fog) scene.fog.color.copy(world.horizon); key.color.set(driving ? pal.w.light : 0xffffff).lerp(moon, driving ? night : 0); car.setGlare(driving ? night : 0); }
     const nk = driving ? night : 0; if (driving) { hemi.intensity = 1.25 - .97 * nk; beam.intensity = nk * 260; }
     scene.environmentIntensity = driving ? .62 * (1 - .72 * nk) : .10 + lit * .95; key.intensity = lit * (driving ? 2.9 - 2.45 * nk : .7); if (!driving) { room.setLight(lit); blob.material.opacity = .25 + .45 * lit; room.clear(camera.position, lit > .03); }
     for (const k in goal) { const d = goal[k] - car.state[k]; car.state[k] += Math.sign(d) * Math.min(Math.abs(d), dt * (.12 + Math.min(1, Math.abs(d) * 3.4)) * 1.5); if (calm) car.state[k] = goal[k]; }
@@ -396,7 +405,7 @@ function boot() {
       } else { camera.position.copy(p.pos); ct.copy(p.at); camera.fov = p.fov; }
     }
     // keep the subject in the space the panel leaves free
-    const px = shown && !tall ? box.offsetWidth / 2 - (view === 'drive' ? 90 : 0) : 0, py = shown && tall ? H * .2 : 0;
+    const px = shown && !tall ? box.offsetWidth / 2 - (view === 'drive' ? 90 : 0) : 0, py = shown && tall ? H * (view === 'drive' && D.hold ? .135 : .2) : 0;
     off.x += (px - off.x) * Math.min(1, dt * 5); off.y += (py - off.y) * Math.min(1, dt * 5);
     camera.setViewOffset(W, H, off.x, off.y + (view === 'locked' ? -H * .10 : view === 'drive' && !D.inside ? H * .045 : 0), W, H);
     camera.near = view === 'drive' && !D.inside ? .45 : .04; camera.updateProjectionMatrix(); camera.lookAt(ct); camera.updateMatrixWorld();
@@ -412,9 +421,9 @@ function boot() {
     if (raw > 1 || document.hidden) return; // the tab was away
     took += raw; if (++frames >= 24 && took > 1 || took > 3) { const avg = took / frames; frames = took = 0; if (avg > .0205) heavy = avg; }
   }
-  if (location.search === '?debug') window.debug = { car, world, play, D, scene, camera, renderer, step(s) { for (let i = 0; i < s * 30; i++) step(1 / 30); placeSpots(); renderer.render(scene, camera); }, pause() { frame = () => {}; }, go, setNight: (n) => { nightGoal = n; }, view: () => view, spot: (s, side = -2.6) => { putCar(s); if (side !== -2.6) { const p = world.at(s, side); D.x = p.x; D.z = p.z; } } };
+  if (location.search === '?debug') window.debug = { car, world, play, D, scene, camera, renderer, step(s) { for (let i = 0; i < s * 30; i++) step(1 / 30); placeSpots(); renderer.render(scene, camera); }, pause() { frame = () => {}; }, go, setNight: (n) => { nightGoal = n; }, visited, arrive, setFree, travel, view: () => view, spot: (s, side = -2.6) => { putCar(s); if (side !== -2.6) { const p = world.at(s, side); D.x = p.x; D.z = p.z; } } };
   step(.001); renderer.compile(scene, camera); requestAnimationFrame(frame);
   const u = $('#unlock'); u.disabled = $('#jump').disabled = false; $('span', u).textContent = 'Unlock the car';
     const want = location.hash.slice(1);
-  if (V[want] || want === 'drive' || want === 'projects') { unlock(true); if (want !== 'outside') after(1, () => go(want)); }
+  if (V[want] || want === 'drive' || want === 'projects') { unlock(true); if (want !== 'outside') after(1, () => (want === 'projects' ? startDrive('cineva') : go(want))); }
 }

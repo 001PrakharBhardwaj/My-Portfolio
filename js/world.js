@@ -1,6 +1,7 @@
-// The road: a closed loop with one roadside place for each project.
+// The road: a closed loop with one roadside place for each project. Signs on the way in, then a big screen playing a demo.
 import * as THREE from 'three';
 import { addScenery } from './scenery.js';
+import { demo } from './posters.js';
 import { trees as TREES, hill, ridge, cloudTexture, parked } from './things.js';
 
 const PTS = [[0, 0], [110, 6], [200, -40], [235, -140], [185, -225], [85, -215], [10, -255], [-95, -285], [-185, -225], [-200, -115], [-135, -55], [-80, 5]];
@@ -84,7 +85,7 @@ export function createWorld(touch) {
   const trees = [], hills = [], foot = [];
   while (trees.length < 330) {
     const s = rnd() * L, k = (rnd() < .5 ? -1 : 1) * (HALF + 5 + rnd() ** 2 * 60), p = at(s, k), q = clear(p.x, p.z, HALF + 4);
-    if (!q || (near({ s: q.s + 48 }, 103) && k < 0 && k > -36) || (near(q, 78) && Math.abs(k) < 34) || !S.free(p.x, p.z)) continue;
+    if (!q || (near({ s: q.s + 70 }, 125) && k < 0 && k > -36) || (near({ s: q.s + 84 }, 76) && k > 0 && k < 22) || (near(q, 78) && Math.abs(k) < 34) || !S.free(p.x, p.z)) continue;
     trees.push([p.x, p.z, 4.6 + rnd() ** 1.6 * 6, rnd() * 6.28]);
   }
   for (let i = 0; i < 400 && foot.length < 34; i++) { // foothills, and never across the road
@@ -132,15 +133,20 @@ export function createWorld(touch) {
   };
   const F = (w, px) => `${w} ${px}px Archivo, Arial, sans-serif`;
 
+  const demos = {}, shows = {};
+  const screen = (id, g, w, h, x, y, z, px = 1024) => { demos[id] = demo(id, px, Math.round(px * h / w)); const m = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: demos[id].map, toneMapped: false }), x, y, z, g); m.castShadow = false; return m; };
+  // where the camera goes once the car has stopped: from, towards, and how much has to fit in the picture
+  const frame = (id, g, from, to, w, h) => { g.updateMatrixWorld(true); shows[id] = { from: g.localToWorld(new THREE.Vector3(...from)), to: g.localToWorld(new THREE.Vector3(...to)), w, h }; };
+
   { // Cineva: drive-in cinema
     const g = place(stop.cineva.s + 38, -17, .34);
-    const tx = new THREE.TextureLoader().load('assets/cineva-editor.webp'); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
     mesh(new THREE.BoxGeometry(18.4, 10.6, .7), mats.dark, 0, 8, -.4, g);
-    mesh(new THREE.PlaneGeometry(17.8, 10), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false }), 0, 8, 0, g);
+    screen('cineva', g, 17.8, 10, 0, 8, 0, 1280);
     for (const x of [-7, 0, 7]) { mesh(new THREE.BoxGeometry(.5, 8, .5), mats.dark, x, 2, -.8, g); const b = mesh(new THREE.BoxGeometry(.35, 9, .35), mats.dark, x, 3.6, -3, g); b.rotation.x = .5; }
     const m = board(9, 1.5, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1a1518'; c.font = F(800, h * .62); c.textAlign = 'center'; c.fillText('NOW SHOWING: CINEVA', w / 2, h * .72, w * .94); });
     mesh(new THREE.PlaneGeometry(9, 1.5), m.mat, 0, 1.7, .5, g); mesh(new THREE.BoxGeometry(9.2, 1.7, .2), mats.dark, 0, 1.7, .36, g);
-    g.updateMatrixWorld(true); const v = new THREE.Vector3(); // the audience, parked facing the screen
+    frame('cineva', g, [0, 6.4, 31], [0, 7, 0], 18.4, 12.6);
+    const v = new THREE.Vector3(); // the audience, parked facing the screen
     for (let row = 0; row < 3; row++) for (let i = 0; i < 5; i++) { if (rnd() < .22) continue; v.set(-7.4 + i * 3.6 + (row % 2) * .9, 0, 9 + row * 6.2).applyMatrix4(g.matrixWorld); if (clear(v.x, v.z, HALF + 4)) lot.push([v.x, 0, v.z, g.rotation.y + Math.PI / 2 + (rnd() - .5) * .1]); }
   }
   const arms = [];
@@ -150,11 +156,8 @@ export function createWorld(touch) {
     for (const x of [-7.4, 7.4]) mesh(new THREE.BoxGeometry(.7, 7.4, .7), mats.dark, x, 3.7, 0, g);
     mesh(new THREE.BoxGeometry(15.5, 2.5, .8), mats.dark, 0, 6.6, 0, g);
     gate = board(14.6, 2, (c, w, h, open) => {
-      c.fillStyle = '#120c0e'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.font = F(700, h * .42);
-      const parts = [['https://www.', 0], ['my-bank-login.example', 1], ['/verify', 0]]; let x = w * .045;
-      const total = parts.reduce((a, [t]) => a + c.measureText(t).width, 0), k = Math.min(1, w * .91 / total); c.font = F(700, h * .42 * k);
-      for (const [t, on] of parts) { const m = c.measureText(t).width; c.fillStyle = on ? '#ffd23f' : '#8d7f84'; c.fillText(t, x, h * .36); if (!on) c.fillRect(x, h * .36, m, 5); x += m; }
-      c.font = F(600, h * .24); c.fillStyle = '#fff'; c.fillText(open ? 'Checked. Drive on.' : 'PhishGuard checkpoint: reading the address', w * .045, h * .77);
+      c.fillStyle = open ? '#1d6b3f' : '#120c0e'; c.fillRect(0, 0, w, h); c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = F(800, h * .5);
+      c.fillText(open ? 'Address checked. Drive on.' : 'PhishGuard checkpoint', w / 2, h * .53);
     }, 1400);
     mesh(new THREE.PlaneGeometry(14.6, 2), gate.mat, 0, 6.6, .42, g);
     for (const k of [-1, 1]) {
@@ -162,19 +165,14 @@ export function createWorld(touch) {
       mesh(new THREE.BoxGeometry(.6, 1.3, .6), mats.accent, 6.9 * k, .65, .5, g);
       for (let i = 0; i < 8; i++) mesh(new THREE.BoxGeometry(.8, .18, .1), i % 2 ? mats.light : mats.accent, -k * (.4 + i * .8), 0, 0, a);
     }
+    for (const x of [-4.6, 4.6]) mesh(new THREE.BoxGeometry(.5, 2, .5), mats.dark, x, 8.3, -.1, g);
+    mesh(new THREE.BoxGeometry(14.2, 9, .6), mats.dark, 0, 12.6, -.1, g); screen('phishguard', g, 13.6, 8.5, 0, 12.6, .22);
+    frame('phishguard', g, [2.2, 4.4, 31], [0, 8.6, 0], 15.5, 16.6);
     mesh(new THREE.BoxGeometry(3, 3, 3), mats.light, -10.5, 1.5, 0, g); mesh(new THREE.BoxGeometry(3.6, .25, 3.6), mats.accent, -10.5, 3.1, 0, g); mesh(new THREE.BoxGeometry(2.2, 1.1, 3.05), mats.dark, -10.5, 1.9, 0, g);
   }
   { // CIRD: a contract the size of a building
     const g = place(stop.cird.s + 31, -13, .32), h = 13, w = 9.4;
-    const m = board(w, h, (c, W, H) => {
-      c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = '#1a1518'; c.textBaseline = 'alphabetic'; c.font = F(800, 62); c.fillText('Non-disclosure', 70, 150); c.fillText('agreement', 70, 215);
-      ['Definition', 'Permitted use', 'Exclusions', 'Confidentiality period', 'Return of information', 'Permitted disclosure', 'Security', 'Liability', 'Governing law', 'Termination'].forEach((t, i) => {
-        const y = 310 + i * 92, bad = i === 4, mid = i === 7; c.fillStyle = bad ? '#ffd9d2' : '#f3eff0'; c.fillRect(70, y - 48, W - 140, 76);
-        c.fillStyle = '#1a1518'; c.font = F(600, 38); c.fillText(t, 92, y + 4); c.textAlign = 'right'; c.font = F(700, 34); c.fillStyle = bad ? '#c4200c' : mid ? '#946200' : '#1c46b8'; c.fillText(bad ? 'Missing' : mid ? 'Review' : 'Present', W - 92, y + 4); c.textAlign = 'left';
-      });
-      c.fillStyle = '#6d6266'; c.font = F(500, 30); c.fillText('Example result', 70, H - 56);
-    });
-    mesh(new THREE.BoxGeometry(w + 1, h + 1.2, .5), mats.accent, 0, h / 2 + 1, -.35, g); mesh(new THREE.PlaneGeometry(w, h), m.mat, 0, h / 2 + .8, 0, g);
+    mesh(new THREE.BoxGeometry(w + 1, h + 1.2, .5), mats.accent, 0, h / 2 + 1, -.35, g); screen('cird', g, w, h, 0, h / 2 + .8, 0, 900); frame('cird', g, [1.5, 5.4, 27], [1, 7.7, 0], 14, 16);
     mesh(new THREE.BoxGeometry(3.6, 1.2, .8), mats.dark, 0, h + 1.5, .1, g); mesh(new THREE.TorusGeometry(.7, .18, 10, 28), mats.dark, 0, h + 2.4, .1, g);
     for (const x of [-3.5, 3.5]) { const b = mesh(new THREE.BoxGeometry(.4, 11, .4), mats.dark, x, 4.6, -3, g); b.rotation.x = .45; }
     const pen = new THREE.Group(); pen.position.set(7.6, 0, 2.4); pen.rotation.z = -.16; g.add(pen);
@@ -190,29 +188,43 @@ export function createWorld(touch) {
     mesh(new THREE.TorusGeometry(.72, .07, 10, 40), mats.accent, 0, 0, 1.11, cam); mesh(new THREE.SphereGeometry(.62, 28, 18), new THREE.MeshStandardMaterial({ color: 0x0b1030, roughness: .05, metalness: .3 }), 0, 0, .78, cam);
     mesh(new THREE.SphereGeometry(.12, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }), -.2, .22, 1.3, cam); mesh(new THREE.SphereGeometry(.11, 12, 10), new THREE.MeshBasicMaterial({ color: 0xff2a1a, toneMapped: false }), 1.35, .1, .9, cam);
     flash = mesh(new THREE.CircleGeometry(2.6, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, toneMapped: false, fog: false, depthWrite: false }), 0, 0, 1.5, cam); flash.castShadow = false;
-    const m = board(6.4, 2.7, (c, w, h) => { c.fillStyle = '#1a1518'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = F(800, h * .25); c.fillText('Eyes on the road.', w * .06, h * .42); c.fillStyle = '#ffd23f'; c.font = F(600, h * .15); c.fillText('AI Proctoring is watching you.', w * .06, h * .72); });
-    mesh(new THREE.PlaneGeometry(6.4, 2.7), m.mat, -4.9, 2.6, .2, g); mesh(new THREE.BoxGeometry(6.6, 2.9, .2), mats.accent, -4.9, 2.6, .08, g);
-    for (const x of [-7.4, -2.4]) mesh(new THREE.BoxGeometry(.2, 2, .2), mats.dark, x, .8, 0, g);
+    const X = -9; mesh(new THREE.BoxGeometry(12.6, 8, .6), mats.dark, X, 6.4, -.1, g); screen('proctoring', g, 12, 7.5, X, 6.4, .22);
+    const m = board(12.6, 1.3, (c, w, h) => { c.fillStyle = '#ffd23f'; c.fillRect(0, 0, w, h); c.fillStyle = '#14110f'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.font = F(800, h * .56); c.fillText('AI Proctoring is watching you', w / 2, h * .54); });
+    mesh(new THREE.PlaneGeometry(12.6, 1.3), m.mat, X, 1.65, .22, g); mesh(new THREE.BoxGeometry(12.6, 1.3, .3), mats.dark, X, 1.65, .05, g);
+    for (const x of [X - 5, X + 5]) mesh(new THREE.BoxGeometry(.4, 3, .4), mats.dark, x, 1.4, -.3, g);
+    frame('proctoring', g, [-4.5, 4.6, 24], [X + 1.6, 5.6, 0], 16.5, 10.6);
   }
-  [['PocketCloud', 'Your devices, one private library'], ['FlightWise', 'Predicting late US flights'], ['Gesture Spotify', 'Music, by hand signals'], ['Luxury Motors', 'A dealership website'], ['Airport System', 'A web project in JavaScript'], ['Android apps', 'Player, gallery, converter']].forEach(([a, b], i) => {
-    const g = place(stop.more.s + 14 + i * 9, i % 2 ? 10.5 : -10.5, i % 2 ? -.3 : .3);
-    const m = board(6.6, 3.3, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1a1518'; c.font = F(800, h * .23); c.fillText(a, w * .06, h * .42, w * .88); c.font = F(500, h * .125); c.fillText(b, w * .06, h * .68, w * .88); }, 900);
-    mesh(new THREE.PlaneGeometry(6.6, 3.3), m.mat, 0, 3.7, .13, g); mesh(new THREE.BoxGeometry(6.9, 3.6, .2), mats.accent, 0, 3.7, 0, g);
-    for (const x of [-2.4, 2.4]) mesh(new THREE.BoxGeometry(.22, 2.2, .22), mats.dark, x, 1, -.05, g);
+  [['PocketCloud', 'Your devices, one private library', '#f0c04a'], ['FlightWise', 'Predicting late US flights', '#8cc7f2'], ['Gesture Spotify', 'Music, by hand signals', '#7bd89a'], ['Luxury Motors', 'A dealership website', '#f29a86'], ['Airport System', 'A web project in JavaScript', '#c9b6f5'], ['Android apps', 'Player, gallery, converter', '#f2b7cf']].forEach(([a, b, col], i) => {
+    const g = place(stop.more.s + 12 + i * 11.5, i % 2 ? 11 : -11, i % 2 ? -.3 : .3);
+    const m = board(7.8, 4.2, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = '#14110f'; c.font = F(800, h * .23); c.fillText(a, w * .06, h * .46, w * .88); c.font = F(600, h * .125); c.fillText(b, w * .06, h * .70, w * .88); }, 900);
+    mesh(new THREE.PlaneGeometry(7.8, 4.2), m.mat, 0, 4.1, .13, g); mesh(new THREE.BoxGeometry(8.1, 4.5, .2), mats.dark, 0, 4.1, 0, g);
+    for (const x of [-2.8, 2.8]) mesh(new THREE.BoxGeometry(.22, 2.4, .22), mats.dark, x, 1, -.05, g);
+    if (!i) frame('more', place(stop.more.s, 0), [0, 7.4, 15], [0, 3.2, -26], 31, 9);
   });
   { // Contact: finish gantry
     const g = place(stop.contact.s + 24, 0);
     for (const x of [-7.6, 7.6]) { mesh(new THREE.BoxGeometry(1.1, 9, 1.1), mats.accent, x, 4.5, 0, g); mesh(new THREE.BoxGeometry(1.6, .6, 1.6), mats.dark, x, .3, 0, g); }
     const m = board(16.4, 3.4, (c, w, h) => { c.fillStyle = '#1a1518'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = F(800, h * .36); c.fillText('Thanks for the drive', w / 2, h * .46); c.fillStyle = '#ffd23f'; c.font = F(600, h * .23); c.fillText('pra001khar@gmail.com', w / 2, h * .82); }, 1600);
-    mesh(new THREE.BoxGeometry(17, 3.8, 1.3), mats.accent, 0, 8.6, 0, g); mesh(new THREE.PlaneGeometry(16.4, 3.4), m.mat, 0, 8.6, .68, g);
+    mesh(new THREE.BoxGeometry(17, 3.8, 1.3), mats.accent, 0, 8.6, 0, g); mesh(new THREE.PlaneGeometry(16.4, 3.4), m.mat, 0, 8.6, .68, g); frame('contact', g, [1.6, 2.6, 36], [0, 5.2, 0], 19, 13);
     const flag = many(new THREE.BoxGeometry(1.02, .01, 1.02), mats.dark, Array.from({ length: 22 }, (_, i) => { const p = at(stop.contact.s + 24 + (i % 2 ? .5 : -.5), -5.1 + Math.floor(i / 1) * .5 - .25); return [p.x, .016, p.z, headingAt(stop.contact.s + 24)]; }).filter((_, i) => i < 21)); flag.receiveShadow = true;
   }
 
-  // a sign on the left, well before each stop
-  for (const o of stops) {
-    const q = place(o.s - 46, -HALF - 3.1, .1), m = board(4.6, 1.75, (c, w, h) => { c.fillStyle = '#14110f'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = h * .025; c.strokeRect(h * .05, h * .05, w - h * .1, h * .9); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = F(800, h * .30); c.fillText(o.name, w * .06, h * .38, w * .88); c.font = F(500, h * .19); c.fillText(o.id === 'contact' ? 'Last stop, 50 m' : 'Project stop, 50 m', w * .06, h * .72, w * .88); }, 640);
-    mesh(new THREE.PlaneGeometry(4.6, 1.75), m.mat, 0, 2.75, .06, q); mesh(new THREE.BoxGeometry(4.7, 1.85, .09), mats.dark, 0, 2.75, 0, q); for (const x of [-1.7, 1.7]) mesh(new THREE.BoxGeometry(.11, 2.2, .11), mats.dark, x, 1.0, 0, q);
-  }
+  // the way in: the name, then two short facts, spaced to be read at the slow speed
+  const SIGNS = {
+    cineva: ['Edit video in plain English', '“Shorten the intro.” It does.', '230 automated tests'], phishguard: ['Is this web address safe?', '235,795 addresses in the data', 'It ignores the easy clues'],
+    cird: ['Finds what a contract is missing', 'Checks ten standard clauses', 'Works offline'], proctoring: ['Watches an exam by webcam', 'Spots phones and extra people', 'Every event goes in a log'],
+    more: ['Six smaller projects ahead'], contact: ['Last stop'],
+  };
+  for (const o of stops) SIGNS[o.id].forEach((text, i, all) => {
+    const head = !i, w = head ? 7 : 6.2, h = head ? 2.9 : 2.2, s0 = o.s - (all.length > 1 ? [66, 45, 25][i] : 46), q = place(s0, HALF + 4.7, -.16); // on the right, where nothing on the screen covers them
+    const m = board(w, h, (c, W, H) => {
+      c.fillStyle = head ? '#14110f' : '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = head ? '#fff' : '#14110f'; c.textBaseline = 'middle';
+      if (head) { c.font = F(800, H * .34); c.fillText(o.name, W * .06, H * .36, W * .88); c.font = F(600, H * .165); c.fillStyle = '#ffd23f'; c.fillText(text, W * .06, H * .73, W * .88); return; }
+      const words = text.split(' '); c.font = F(800, H * .27); let line = '', lines = []; for (const x of words) { if (line && c.measureText(line + ' ' + x).width > W * .86) { lines.push(line); line = x; } else line = line ? line + ' ' + x : x; } lines.push(line);
+      lines.forEach((l, k) => c.fillText(l, W * .07, H * (.52 + (k - (lines.length - 1) / 2) * .33), W * .88));
+    }, 720);
+    const y = 1.55 + h / 2; mesh(new THREE.PlaneGeometry(w, h), m.mat, 0, y, .06, q); mesh(new THREE.BoxGeometry(w + .14, h + .14, .09), mats.dark, 0, y, 0, q); for (const x of [-w * .36, w * .36]) mesh(new THREE.BoxGeometry(.12, 2, .12), mats.dark, x, .9, -.02, q);
+  });
   { // everyone else's cars
     const paint = new THREE.MeshStandardMaterial({ roughness: .3, metalness: .25 }), glass = new THREE.MeshStandardMaterial({ color: 0x0c0f13, roughness: .08, metalness: .2 }), tyre = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: .8 }), silver = new THREE.MeshStandardMaterial({ color: 0xd5d8dc, roughness: .3, metalness: .6 }), red = new THREE.MeshStandardMaterial({ color: 0xa01208, roughness: .3 });
     const colours = ['#e9e7e2', '#23262b', '#8e979f', '#27466e', '#8f2a22', '#4d6b57', '#c9b48c', '#5d8fa8'];
@@ -224,7 +236,7 @@ export function createWorld(touch) {
 
   // where the camera should look when parked at each stop
   const look = { cineva: [38, -15, 6], phishguard: [12, 0, 4.4], cird: [31, -12, 6.5], proctoring: [17, -9.5, 5], more: [34, 0, 3.5], contact: [24, 0, 6] };
-  for (const o of stops) { const [d, side, y] = look[o.id]; o.look = at(o.s + d, side); o.look.y = y; }
+  for (const o of stops) { const [d, side, y] = look[o.id]; o.look = at(o.s + d, side); o.look.y = y; o.show = shows[o.id]; o.demo = demos[o.id]; }
   const c1 = new THREE.Color(), c2 = new THREE.Color(); let day, night = 0;
   const horizon = new THREE.Color();
   const skies = () => { // unlit colours for the time of day; everything else just gets less light
@@ -245,8 +257,9 @@ export function createWorld(touch) {
     update(dt, car, onFlash) { // car: {pos, s, v}
       S.update(dt, car.pos); sun.position.set(car.pos.x - 330, 100 + night * 90, car.pos.z - 560); sun.lookAt(car.pos.x, 0, car.pos.z); clouds.position.set(car.pos.x, 0, car.pos.z); clouds.rotation.y += dt * .0012; sky.position.set(car.pos.x, 0, car.pos.z);
       const wrap = (d) => ((d + L * 1.5) % L) - L / 2;
-      const g = wrap(stop.phishguard.s + 12 - car.s), open = !car.holding && g < 6 + car.v * 2.2 && g > -14;
-      const idle = g > 0 && g < 16; armOpen += ((open || (idle && (this.wait = (this.wait || 0) + dt) > 1.6) ? 1 : 0) - armOpen) * Math.min(1, dt * 5); if (!idle) this.wait = 0;
+      for (const o of stops) if (o.demo) { const d = wrap(o.s - car.s); if (d > -45 && d < 75) o.demo.play(dt); }
+      const g = wrap(stop.phishguard.s + 12 - car.s), open = !car.holding && g < 9 + car.v * 2.2 && g > -14;
+      const idle = !car.holding && g > 0 && g < 16; armOpen += ((open || (idle && (this.wait = (this.wait || 0) + dt) > 1.6) ? 1 : 0) - armOpen) * Math.min(1, dt * 5); if (!idle) this.wait = 0;
       arms.forEach(({ a, k }) => { a.rotation.z = -k * 1.35 * armOpen; });
       if (armOpen > .5 !== wasOpen) { wasOpen = armOpen > .5; gate.paint(wasOpen); }
       cam.parent.updateMatrixWorld(); const d = wrap(stop.proctoring.s + 17 - car.s);

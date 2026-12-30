@@ -1,13 +1,14 @@
 // The small AI Proctoring demo. It is an illustration; the real one watches a live webcam.
 export const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
-const SCENE = `<div class="demo cam"><svg viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Drawing of a student at a webcam">
-      <rect width="480" height="270" fill="#b9d3d6"/><rect x="300" width="120" height="150" fill="#e6f1ee"/><path d="M360 0v150M300 75h120" stroke="#9dbcc0" stroke-width="6"/><rect y="205" width="480" height="65" fill="#8a5a44"/>
-      <g data-on="person" hidden><path d="M30 205q0-70 48-70t48 70z" fill="#4b4a6b"/><circle cx="78" cy="105" r="29" fill="#a9714f"/><path d="M49 103q2-36 31-34 27 0 27 32-28-2-36-14-6 12-22 16z" fill="#1d1616"/><rect x="22" y="58" width="112" height="148" fill="none" stroke="#e02d1b" stroke-width="4"/></g>
-      <path d="M150 215q2-80 85-80t85 80z" fill="#224e8c"/><rect x="221" y="118" width="28" height="30" fill="#95603f"/>
-      <g class="head"><ellipse cx="235" cy="88" rx="37" ry="43" fill="#b87a55"/><path d="M197 86q-3-50 40-48 39 0 36 48-10-10-14-24-30 12-50 4-4 12-12 20z" fill="#1d1616"/><g class="eyes" fill="#1d1616"><circle cx="222" cy="90" r="4"/><circle cx="250" cy="90" r="4"/><path d="M226 110q10 6 20 0" fill="none" stroke="#1d1616" stroke-width="3"/></g></g>
-      <rect class="box" x="146" y="32" width="178" height="182" fill="none" stroke="#fff" stroke-width="4"/>
-      <g data-on="phone" hidden><rect x="350" y="160" width="36" height="66" rx="6" fill="#17171c"/><rect x="354" y="167" width="28" height="50" fill="#7cc7ff"/><rect x="340" y="150" width="56" height="86" fill="none" stroke="#e02d1b" stroke-width="4"/></g></svg>
+const SCENE = `<div class="demo cam"><svg viewBox="0 0 480 270" preserveAspectRatio="xMidYMid meet" role="img" aria-label="A webcam view of a student at a desk, with each thing the program notices outlined">
+      <defs><linearGradient id="wall" x1="0" x2="1"><stop stop-color="#15181d"/><stop offset=".72" stop-color="#2b3139"/><stop offset="1" stop-color="#1b1f25"/></linearGradient><linearGradient id="body" x1="0" x2="1"><stop stop-color="#0b0d10"/><stop offset="1" stop-color="#4a535e"/></linearGradient><linearGradient id="skin" x1="0" x2="1"><stop stop-color="#1a1e23"/><stop offset="1" stop-color="#7d8894"/></linearGradient></defs>
+      <rect x="-400" width="1280" height="270" fill="url(#wall)"/><path d="M-400 214h1280v56H-400z" fill="#0d0f12"/><path d="M-400 214h1280" stroke="#4a535e" stroke-width="1"/>
+      <g data-on="person" hidden><path d="M34 214c0-46 14-62 46-68 32 6 46 22 46 68z" fill="url(#body)"/><ellipse cx="80" cy="112" rx="23" ry="29" fill="url(#skin)"/><path d="M57 108c-2-24 10-34 24-34s25 11 22 34c-8-14-30-18-46 0z" fill="#090a0c"/><rect x="28" y="66" width="106" height="150" fill="none" stroke="#e5705c" stroke-width="2"/><text x="28" y="59">Extra person</text></g>
+      <path d="M140 270c0-74 26-98 76-108h48c50 10 76 34 76 108z" fill="url(#body)"/><path d="M222 136h36v34c-10 12-26 12-36 0z" fill="#363e47"/>
+      <g class="head"><ellipse cx="240" cy="100" rx="35" ry="45" fill="url(#skin)"/><path d="M204 100c-6-40 12-58 38-58s42 20 35 58c-4-20-14-30-32-31-20 0-34 8-41 31z" fill="#090a0c"/></g>
+      <rect class="box" x="132" y="30" width="216" height="186" fill="none" stroke="#e9e6df" stroke-width="2"/><text x="132" y="23" class="who-label">Student</text>
+      <g data-on="phone" hidden><path d="M378 168l30-5 9 56-30 5z" fill="#050607" stroke="#77828e" stroke-width="1.500"/><path d="M382 173l22-4 7 44-22 4z" fill="#b9cbe0"/><rect x="368" y="154" width="60" height="78" fill="none" stroke="#e5705c" stroke-width="2"/><text x="368" y="147">Phone</text></g></svg>
       <div class="row"><button data-set="phone" aria-pressed="true">Pick up a phone</button><button data-set="away" aria-pressed="false">Look away</button><button data-set="person" aria-pressed="false">Bring a friend</button></div>
       <output></output><small>Illustration. The real one watches a live webcam.</small></div>`
 
@@ -17,7 +18,10 @@ export function proctoring(el) {
   const show = () => {
     const on = [...el.querySelectorAll('[aria-pressed=true]')].map(b => b.dataset.set)
     el.querySelectorAll('[data-on]').forEach(g => g.toggleAttribute('hidden', !on.includes(g.dataset.on)))
-    el.querySelector('.eyes').setAttribute('transform', on.includes('away') ? 'translate(17 -3)' : '')
+    const away = on.includes('away')
+    el.querySelector('.head').setAttribute('transform', away ? 'translate(16 3) rotate(9 240 140)' : '')
+    el.querySelector('.box').setAttribute('stroke', away ? '#e5705c' : '#e9e6df')
+    el.querySelector('.who-label').textContent = away ? 'Looking away' : 'Student'
     el.querySelector('output').textContent = on.length ? 'Alert: ' + on.map(o => says[o]).join(', ') : 'All clear'
   }
   el.querySelectorAll('button').forEach(b => b.onclick = () => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); show() })

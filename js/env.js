@@ -6,14 +6,14 @@ const dome = (uniforms, body) => new THREE.Mesh(new THREE.SphereGeometry(20, 48,
 const V = (value) => ({ value });
 
 export function studioEnv(renderer, colour) {
-  const s = new THREE.Scene(), tint = new THREE.Color(colour).lerp(new THREE.Color(.42, .42, .46), .5);
+  const s = new THREE.Scene(), tint = new THREE.Color(.17, .18, .20).lerp(new THREE.Color(colour).multiplyScalar(4), .3);
   // a dark floor and a bright wall that falls away: the hard line between them is what shapes the flanks
   s.add(dome({ a: V(tint), b: V(tint), c: V(tint), d: V(new THREE.Vector3()) }, 'k=h<0.?a*mix(.16,.30,smoothstep(-.5,-.02,h)):mix(a*.62,a*.10,smoothstep(.0,.55,h));k=mix(a*.24,k,smoothstep(-.015,.02,h));'));
   const soft = (w, h, power, x, y, z) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power * .985, power * .96), side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
   };
-  soft(13, 3.2, 8, 0, 9.5, 2.2); // overhead
+  soft(14, 3.6, 9, 0, 9.5, 1.6); // overhead
   soft(15, .55, 11, 0, 4.4, 10); soft(15, .55, 11, 0, 4.4, -10); // long tubes either side
   soft(1.1, 6, 6, 12, 3.4, 4.5); soft(1.1, 6, 6, 12, 3.4, -4.5); soft(1.1, 6, 5, -12, 3.6, 4); soft(1.1, 6, 5, -12, 3.6, -4);
   return bake(renderer, s, .008);

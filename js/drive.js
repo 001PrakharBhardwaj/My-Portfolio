@@ -9,7 +9,7 @@ import { paints, chosen, unlocked, store, swatches, mark } from './paints.js';
 
 const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)], root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
-const colours = (p) => { root.style.setProperty('--room', p.room); root.style.setProperty('--ui', p.ui); };
+const colours = (p) => { root.style.setProperty('--ui', p.ui); };
 colours(paints()[chosen()]);
 
 const leave = (href) => { sound.stop(); const v = $('#veil'); v.classList.add('on', 'quiet'); setTimeout(() => { location.href = href; }, calm ? 0 : 380); };

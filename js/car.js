@@ -55,6 +55,8 @@ export async function createCar() {
     m.customProgramCacheKey = () => 'car';
   }
 
+  M.tan.color.set('#4a2512'); M.tan.roughness = .5; M.x1.color.set('#5c0b08'); M.x1.emissiveIntensity = .12; // cognac leather, and a start button that doesn't glow
+
   /* ---------- parts ---------- */
   const N = {}; for (const t of tree) { N[t.name] = new THREE.Group(); }
   for (const t of tree) if (t.parent) { const g = N[t.name]; g.position.fromArray(t.p); g.quaternion.fromArray(t.q); N[t.parent].add(g); }
@@ -81,7 +83,7 @@ export async function createCar() {
   pose();
   return {
     group: car, M, state, pose, wheels, steer: N.steer, touch, cluster, cylinders, engine: N.engine, cabin: N.cabin, boot: N.boot, parts: N,
-    setPaint(hex, accent, flip) { paints.forEach((m) => { m.color.set(hex); m.metalness = flip ? .85 : .3; m.roughness = flip ? .3 : .42; if (!!m.iridescence !== !!flip) m.needsUpdate = true; m.iridescence = flip ? 1 : 0; m.iridescenceIOR = 2; m.iridescenceThicknessRange = [180, 520]; }); M.accent.color.set(accent); M.insert.color.set(accent); M.glow.color.set(accent); cylinders.forEach((c) => c.mat.color.set(accent)); },
+    setPaint(hex, accent, flip) { paints.forEach((m) => { m.color.set(hex); m.metalness = flip ? .85 : .58; m.roughness = flip ? .3 : .33; if (!!m.iridescence !== !!flip) m.needsUpdate = true; m.iridescence = flip ? 1 : 0; m.iridescenceIOR = 2; m.iridescenceThicknessRange = [180, 520]; }); M.accent.color.set(accent); M.insert.color.set(accent); M.glow.color.set(accent); cylinders.forEach((c) => c.mat.color.set(accent)); },
     setGlare(k) { glare.head.opacity = lit * (.32 + .68 * k); glare.tail.opacity = lit * (.30 + .55 * k); },
     tint(o) { tints.forEach((m) => { m.opacity = o; }); },
     lights(on) { lit = +on; this.setGlare(0); M.head.color.set(on ? 0xffffff : 0x55585f); M.tail.color.set(on ? 0xff1a10 : 0x5a0a06); },

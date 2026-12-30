@@ -79,7 +79,8 @@ stage().catch((err) => console.error(err)); // without 3D, the page still reads 
 async function stage() {
   const canvas = $('#stage');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; // redrawn only when a part of the car moves
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08; // film-like: deep shadows, soft highlights
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; // redrawn only when a part of the car moves
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .04, 80);
   const loading = createCar(); const envs = {}, envFor = (i) => (envs[i] ??= studioEnv(renderer, paints()[i].room)); envFor(chosen()); // the reflections are worked out while the car downloads
   const car = await loading; scene.add(car.group);
@@ -96,7 +97,7 @@ async function stage() {
   function paint(i) {
     const p = paints()[i]; car.setPaint(p.paint, p.trim || p.accent, p.flip); room.setPalette(p.room); store.set('paint', i);
     scene.environment = envFor(i);
-    for (const [k, v] of [['--room', p.room], ['--ink', p.ink], ['--paint', p.ui]]) root.style.setProperty(k, v);
+    root.style.setProperty('--tone', p.tone);
     markPaint(box, i); dirty = true;
   }
   swatches(box, paint);
@@ -106,9 +107,9 @@ async function stage() {
   function screens() {
     const F = (w, s) => `${w} ${s}px "Mona Sans", Arial, sans-serif`;
     let { ctx: c, c: k, t } = car.touch, W = k.width;
-    c.fillStyle = '#fff'; c.fillRect(0, 0, W, k.height); c.fillStyle = '#14181a'; c.font = F(700, 42); c.fillText('Non-disclosure agreement', 40, 70);
-    [['What counts as confidential', 'Found'], ['How long it lasts', 'Found'], ['Returning documents', 'Missing', '#ffc9bd'], ['Which law applies', 'Ask a person', '#ffe99a'], ['Who can see it', 'Found']].forEach(([a, b, bg], i) => {
-      const y = 100 + i * 74; if (bg) { c.fillStyle = bg; c.fillRect(20, y, W - 40, 68); } c.fillStyle = '#14181a'; c.font = F(500, 33); c.fillText(a, 40, y + 45); c.font = F(700, 33); c.textAlign = 'right'; c.fillText(b, W - 40, y + 45); c.textAlign = 'left'; });
+    c.fillStyle = '#101216'; c.fillRect(0, 0, W, k.height); c.fillStyle = '#f3f1ec'; c.font = F(700, 42); c.fillText('Non-disclosure agreement', 40, 70);
+    [['What counts as confidential', 'Found'], ['How long it lasts', 'Found'], ['Returning documents', 'Missing', '#6b2219'], ['Which law applies', 'Ask a person', '#57431a'], ['Who can see it', 'Found']].forEach(([a, b, bg], i) => {
+      const y = 100 + i * 74; if (bg) { c.fillStyle = bg; c.fillRect(20, y, W - 40, 68); } c.fillStyle = '#f3f1ec'; c.font = F(500, 33); c.fillText(a, 40, y + 45); c.font = F(700, 33); c.textAlign = 'right'; c.fillText(b, W - 40, y + 45); c.textAlign = 'left'; });
     t.needsUpdate = true; ({ ctx: c, c: k, t } = car.cluster); W = k.width;
     c.fillStyle = '#0a0a0c'; c.fillRect(0, 0, W, k.height); c.fillStyle = '#fff'; c.font = F(700, 74); c.fillText('1 clause missing', 44, 125, W - 88); c.font = F(500, 42); c.fillText('1 needs a person', 44, 195); t.needsUpdate = true; dirty = true;
   }
@@ -172,7 +173,7 @@ async function stage() {
     const shine = Math.max(1 - smooth(.45, .8, s), bump(s, 3.6, 3.95, 4.2, 4.55), smooth(5.45, 5.8, s));
     const dark = bump(s, 3.55, 3.95, 4.1, 4.5), lit = 1 - dark * .86, inside = bump(s, 2.6, 2.9, 3.1, 3.4);
     car.lights(dark > .25); car.setGlare(dark); car.tint(inside > .2 ? .2 : .55);
-    scene.environmentIntensity = .1 + lit * .95; key.intensity = .7 * lit; room.setLight(lit); blob.material.opacity = .25 + .45 * lit;
+    scene.environmentIntensity = .1 + lit * .95; key.intensity = 1.15 * lit; room.setLight(lit); blob.material.opacity = .25 + .45 * lit;
     car.cylinders.forEach((c, i) => { c.mat.emissiveIntensity = firing ? .7 * Math.max(0, Math.sin(now / 260 - i * 1.05)) ** 4 : 0; });
     room.render(renderer, scene, camera, car.group, shine, [car.cabin, car.engine, car.boot, blob]);
     if (!shown) { shown = true; canvas.classList.add('on'); }

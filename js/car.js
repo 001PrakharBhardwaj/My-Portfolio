@@ -359,7 +359,7 @@ export function createCar() {
   { // number plates
     const c = document.createElement('canvas'); c.width = 512; c.height = 116; const x = c.getContext('2d');
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-    const draw = () => { x.fillStyle = '#f6f4ef'; x.fillRect(0, 0, 512, 116); x.strokeStyle = '#17120f'; x.lineWidth = 6; x.strokeRect(7, 7, 498, 102); x.fillStyle = '#17120f'; x.font = '800 78px Archivo, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('PRAKHAR', 256, 86, 460); tx.needsUpdate = true; };
+    const draw = () => { x.fillStyle = '#f6f4ef'; x.fillRect(0, 0, 512, 116); x.strokeStyle = '#17120f'; x.lineWidth = 6; x.strokeRect(7, 7, 498, 102); x.fillStyle = '#17120f'; x.font = '800 78px "Mona Sans", Arial, sans-serif'; x.textAlign = 'center'; x.fillText('PRAKHAR', 256, 86, 460); tx.needsUpdate = true; };
     draw(); document.fonts?.ready.then(draw);
     const m = new THREE.MeshStandardMaterial({ map: tx, roughness: .5 });
     const [q] = onBody([[-4, .345, 0]], fwd); if (q) { add(car, box(.014, .1, .43, .004), M.gloss, q.x - .012, .345, 0); const p = add(car, new THREE.PlaneGeometry(.41, .093), m, q.x - .021, .345, 0); p.rotation.y = -Math.PI / 2; }
@@ -510,7 +510,7 @@ export function createCar() {
   add(bag, box(.012, .03, .03, .004), M.chrome, .214, .03, -.14); add(bag, box(.012, .03, .03, .004), M.chrome, .214, .03, .14);
   const paper = new THREE.Group(); paper.position.set(-.02, .062, .27); paper.rotation.y = -.25; boot.add(paper);
   const sheet = document.createElement('canvas'); sheet.width = 300; sheet.height = 420;
-  { const c = sheet.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 300, 420); c.fillStyle = '#222'; c.font = '700 24px Archivo, sans-serif'; c.fillText('PRAKHAR BHARDWAJ', 26, 50); c.fillStyle = '#999'; for (let i = 0; i < 17; i++) c.fillRect(26, 78 + i * 18, i % 5 ? 248 - (i * 37) % 70 : 110, i % 5 ? 6 : 10); }
+  { const c = sheet.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 300, 420); c.fillStyle = '#222'; c.font = '700 24px "Mona Sans", sans-serif'; c.fillText('PRAKHAR BHARDWAJ', 26, 50); c.fillStyle = '#999'; for (let i = 0; i < 17; i++) c.fillRect(26, 78 + i * 18, i % 5 ? 248 - (i * 37) % 70 : 110, i % 5 ? 6 : 10); }
   const st = new THREE.CanvasTexture(sheet); st.colorSpace = THREE.SRGBColorSpace;
   add(boot, box(.36, .15, .26, .03), M.dark, -.02, -.045, .27).rotation.y = -.25;
   const pm = add(paper, new THREE.PlaneGeometry(.21, .29), new THREE.MeshStandardMaterial({ map: st, roughness: .8 })); pm.rotation.set(-Math.PI / 2, 0, -Math.PI / 2 - Math.PI);

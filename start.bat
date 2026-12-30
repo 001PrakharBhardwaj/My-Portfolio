@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-start "" http://localhost:5180
-python serve.py 5180
+start "" http://localhost:5179
+python serve.py 5179

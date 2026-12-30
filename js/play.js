@@ -1,12 +1,12 @@
-// Tyre marks and smoke, always. Ramps, cones, drifts and lap times only in free drive, which opens after the project tour.
+// Things to do on the road: ramps, cones, drifts and lap times. Also tyre marks and smoke.
 import * as THREE from 'three';
+import { store } from './paints.js';
 
-export const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('car.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('car.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 export const clockText = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 
-export function createPlay(world, hooks) { // hooks: say(text, seconds), sound
+export function createPlay(world, hooks) { // hooks: say(text, seconds), lapped(), sound
   const { group, L, S, at, headingAt, mats, mesh, half } = world;
-  const wrap = (d) => ((d % L) + L * 1.5) % L - L / 2, O = new THREE.Object3D(); let free = false; const toys = new THREE.Group(); toys.visible = false; group.add(toys);
+  const wrap = (d) => ((d % L) + L * 1.5) % L - L / 2, O = new THREE.Object3D(); const toys = new THREE.Group(); group.add(toys);
   const straight = (f) => { let best = 9, bs = f * L; for (let s = (f - .02) * L; s < (f + .02) * L; s += 3) { const d = Math.abs(headingAt(s + 24) - headingAt(s - 4)), e = Math.min(d, 6.283 - d); if (e < best) { best = e; bs = s; } } return bs; };
 
   /* ---------- ramps ---------- */
@@ -18,7 +18,7 @@ export function createPlay(world, hooks) { // hooks: say(text, seconds), sound
     for (let i = 0; i < 5; i++) for (const k of [-1, 1]) { const m = mesh(new THREE.BoxGeometry(.5, .03, RW / 2 + .2), i % 2 ? mats.light : mats.accent, 1.2 + i * 1.4, (1.2 + i * 1.4) * RH / RL + .02, k * RW / 4, g); m.rotation.set(0, k * .5, 0); m.rotation.order = 'ZYX'; m.rotation.z = Math.atan(RH / RL); m.castShadow = false; }
     return { s, side };
   });
-  const groundAt = (s, side) => { if (!free) return 0; for (const r of ramps) { const d = wrap(s - r.s); if (d >= 0 && d <= RL && Math.abs(side - r.side) < RW / 2 + .5) return d / RL * RH; } return 0; };
+  const groundAt = (s, side) => { for (const r of ramps) { const d = wrap(s - r.s); if (d >= 0 && d <= RL && Math.abs(side - r.side) < RW / 2 + .5) return d / RL * RH; } return 0; };
 
   /* ---------- cones ---------- */
   const cones = [], addCone = (s, side, set) => { const p = at(s, side); cones.push({ x0: p.x, z0: p.z, s, x: p.x, y: 0, z: p.z, vx: 0, vy: 0, vz: 0, r: 0, a: 0, spin: 0, hit: 0, set }); };
@@ -49,18 +49,17 @@ export function createPlay(world, hooks) { // hooks: say(text, seconds), sound
 
   return {
     groundAt, lap, ramps, cones,
-    setFree(on) { free = toys.visible = on; prev = null; lap.on = false; drift = 0; showLap(); },
     setPalette(p) { smokeMat.uniforms.c.value.set('#ffffff').lerp(new THREE.Color(p.w.haze), .35); },
     jumped() { prev = null; lap.on = false; drift = 0; lastWheel[0] = lastWheel[1] = null; showLap(); },
-    landed(t) { if (free && t > .45) hooks.say(`${t.toFixed(1)} seconds in the air`, 2.2); },
+    landed(t) { if (t > .45) hooks.say(`${t.toFixed(1)} seconds in the air`, 2.2); },
     update(dt, D, H) {
       smokeMat.uniforms.h.value = H * 1.2;
       // lap: only counts when you drove all of it yourself
-      const rel = wrap(D.s - S.START); if (free && prev != null) {
+      const rel = wrap(D.s - S.START); if (prev != null) {
         const ds = wrap(rel - prev); if (Math.abs(ds) > 25) lap.on = false; else {
           if (lap.on) { lap.t += dt; lap.dist += ds; }
           if (prev < 0 && rel >= 0 && prev > -25) {
-            if (lap.on && lap.dist > L * .93) { const t = lap.t, rec = !lap.best || t < lap.best; if (rec) { lap.best = t; store.set('best', t); } hooks.say(rec ? `Lap ${clockText(t)}. That’s your best.` : `Lap ${clockText(t)}. Best is ${clockText(lap.best)}.`, 5); hooks.sound.ding(rec ? 9 : 4); }
+            if (lap.on && lap.dist > L * .93) { const t = lap.t, rec = !lap.best || t < lap.best; if (rec) { lap.best = t; store.set('best', t); } hooks.say(rec ? `Lap ${clockText(t)}. That’s your best.` : `Lap ${clockText(t)}. Best is ${clockText(lap.best)}.`, 5); hooks.sound.ding(rec ? 9 : 4); hooks.lapped(); }
             if (!D.auto) Object.assign(lap, { on: true, t: 0, dist: 0 });
           }
         }
@@ -68,7 +67,7 @@ export function createPlay(world, hooks) { // hooks: say(text, seconds), sound
       prev = rel; if (D.auto) lap.on = false;
 
       const cs = Math.cos(D.h), sn = Math.sin(D.h);
-      if (free) for (const c of cones) {
+      for (const c of cones) {
         const dx = c.x - D.x, dz = c.z - D.z, f = dx * cs - dz * sn, r = dx * sn + dz * cs;
         if (Math.abs(f) < 2.35 && Math.abs(r) < 1.15 && D.y < .8 && c.y < 1 && Math.abs(D.v) > 1.5 && c.hit < 20) {
           const v = Math.abs(D.v); if (!c.hit) { hooks.sound.knock(); if (c.set === 'pins' && ++strike === 10) hooks.say('Strike! All ten cones.', 3); }
@@ -91,7 +90,7 @@ export function createPlay(world, hooks) { // hooks: say(text, seconds), sound
       });
       if (pi) { for (let i = 0; i < PN; i++) { const p = pv[i]; if (p.life <= 0) { pa[i] = 0; continue; } p.life -= dt * .42; pa[i] = Math.max(0, p.life); pz[i] += dt * 2.6; pp[i * 3] += p.x * dt; pp[i * 3 + 1] += p.y * dt; pp[i * 3 + 2] += p.z * dt; } pg.attributes.position.needsUpdate = pg.attributes.al.needsUpdate = pg.attributes.sz.needsUpdate = true; }
       hooks.sound.slide(sliding ? Math.min(1, D.slide * 1.8) : lock ? .4 : 0);
-      if (free && sliding && !D.rough) { drift += D.slide * Math.abs(D.v) * dt * 14; driftHold = .7; } else if (driftHold > 0 && (driftHold -= dt) <= 0) {
+      if (sliding && !D.rough) { drift += D.slide * Math.abs(D.v) * dt * 14; driftHold = .7; } else if (driftHold > 0 && (driftHold -= dt) <= 0) {
         const p = Math.round(drift / 10) * 10; if (p >= 60) { const rec = p > bestDrift; if (rec) { bestDrift = p; store.set('drift', p); } hooks.say(rec && p > 100 ? `Drift ${p}. Your longest yet.` : `Drift ${p}`, 2.4); } drift = 0;
       }
       showLap(drift > 30 ? `Drift <b>${Math.round(drift / 10) * 10}</b>` : '');

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, viewport-fit=cover">
+<title>The drive | Prakhar Bhardwaj</title>
+<meta name="description" content="Take Prakhar Bhardwaj's sports car for a drive: ramps, cones, drifting and lap times on a 3D road built in the browser.">
+<link rel="icon" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,400..800&display=swap">
+<link rel="stylesheet" href="drive.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<canvas id="stage" aria-label="A sports car on a country road"></canvas>
+<header><a class="back" href="index.html#end">Back to the portfolio</a>
+<div class="tools"><div class="paint" role="group" aria-label="Paint colour"></div><button data-do="sound" aria-pressed="true">Sound on</button></div></header>
+<svg id="map" aria-hidden="true"></svg>
+<div id="dials"><p id="speed"><b>0</b> km/h</p><p id="lap"></p></div>
+<div id="modes"><button data-do="auto" aria-pressed="false">Autopilot</button><button data-do="night" aria-pressed="false">Night</button><button data-do="camera" aria-pressed="false">Driver’s view</button><button data-do="reset">Back to the start</button></div>
+<div id="pedals"><div><button data-key="left" aria-label="Steer left">◀</button><button data-key="right" aria-label="Steer right">▶</button></div><div><button data-key="hand">Drift</button><button data-key="brake">Brake</button><button data-key="gas">Go</button></div></div>
+<p id="toast" role="status"></p>
+<div id="veil" class="on"><p>Getting the road ready</p></div>
+<noscript><p class="sorry">The drive needs JavaScript. <a href="index.html">Back to the portfolio</a></p></noscript>
+<script type="module" src="js/drive.js"></script>
+</body></html>

@@ -1,168 +1,100 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, viewport-fit=cover">
 <title>Prakhar Bhardwaj</title>
-<meta name="description" content="Prakhar Bhardwaj's portfolio is a sports car. Sit inside and open the engine to meet me, then drive a road that stops at each of my projects. AI and Python projects, experience and contact.">
 <meta property="og:title" content="Prakhar Bhardwaj">
-<meta property="og:description" content="A portfolio you unlock, climb into and drive.">
+<meta property="og:description" content="My portfolio is a sports car. Walk around it to see what I’ve built, then take it for a drive.">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#160805">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<meta name="description" content="Prakhar Bhardwaj builds AI tools that run on your own computer. Explore the work the way you would explore a car.">
+<link rel="icon" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,400..700&display=swap">
 <link rel="stylesheet" href="style.css">
-<script>document.documentElement.className = 'js';</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-</head>
-<body data-view="locked">
-
+</head><body>
 <canvas id="stage" aria-hidden="true"></canvas>
-<div id="spots"></div>
+<header><a class="me" href="#car">Prakhar Bhardwaj</a>
+<nav aria-label="Main"><a href="#cineva">Cineva</a><a href="#phishguard">PhishGuard</a><a href="#cird">CIRD</a><a href="#proctoring">AI Proctoring</a><a href="#about">About</a><a href="drive.html" data-drive>Drive</a></nav>
+<a class="cta" href="assets/Prakhar-Bhardwaj-Resume.pdf">Resume</a></header>
+<main>
+<section id="car" class="hero" data-ch>
+  <div><h1>Prakhar Bhardwaj</h1><p>I build AI tools that run on your own computer.<br>Walk around the car. Every part is something I’ve made.</p></div>
+  <div class="paint" role="group" aria-label="Paint colour"></div>
+</section>
 
-<div id="intro">
-  <h1>Prakhar Bhardwaj</h1>
-  <p>AI and Python developer. The car tells you about me. The road takes you to my projects.</p>
-  <button id="unlock" class="fob" disabled>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11V8a6 6 0 0 1 11.500-2.400M5 11h14v9H5z" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"/></svg>
-    <span>Getting it ready</span>
-  </button>
-  <p class="else"><button id="jump" class="plain" disabled>Go straight to my projects</button> <button class="plain" data-do="text">Read it as text</button></p>
-</div>
+<section id="cineva" data-ch class="right"><article>
+  <p class="part">The engine</p><h2>Cineva</h2>
+  <p class="lead">A video editor you direct in plain English.</p>
+  <a href="assets/cineva-editor.webp"><img src="assets/cineva-editor.webp" width="1917" height="1078" alt="The Cineva video editor, with a preview, a timeline and a box for typing changes"></a>
+  <p>Give it raw footage and it returns a captioned talking video, or a montage cut to the beat. Then type “shorten the intro”. The AI only writes an edit plan, and the plan is checked before every render.</p>
+  <dl><div><dt>Automated tests</dt><dd>230</dd></div><div><dt>Files sent online</dt><dd>None</dd></div></dl>
+  <p class="soft">Python, FastAPI, React, TypeScript, FFmpeg, Ollama</p>
+  <p class="links"><a class="btn" href="https://github.com/001PrakharBhardwaj/Cineva">See the code</a><a href="https://cineva-site.vercel.app/">Visit the website</a></p>
+</article></section>
 
-<header id="top">
-  <p class="name">Prakhar Bhardwaj</p>
-  <div class="tools">
-    <div id="paints" role="group" aria-label="Paint colour"></div>
-    <button data-do="sound" aria-pressed="true">Sound on</button>
-    <button data-do="text">Text version</button>
-  </div>
-</header>
+<section id="phishguard" data-ch><article>
+  <p class="part">The lock</p><h2>PhishGuard</h2>
+  <p class="lead">Keeps fake web addresses out.</p>
+  <div class="game"></div>
+  <p>In the training data, every safe address used HTTPS and “www”. A model could look clever by spotting that alone, so I removed those clues. Now it has to read the name.</p>
+  <dl><div><dt>Addresses in the dataset</dt><dd>235,795</dd></div><div><dt>Automated tests</dt><dd>57</dd></div></dl>
+  <p class="soft">Python, Scikit-learn, Pandas, Streamlit</p>
+  <p class="links"><a class="btn" href="https://github.com/001PrakharBhardwaj/PhishGuard">See the code</a></p>
+</article></section>
 
-<nav id="dock" aria-label="Parts of the car">
-  <button data-go="outside">Outside</button>
-  <button data-go="cockpit">Cockpit<small>About me</small></button>
-  <button data-go="engine">Engine<small>Skills</small></button>
-  <button data-go="boot">Boot<small>Experience</small></button>
-  <button data-go="drive" class="hot">Drive<small>See my projects</small></button>
-</nav>
+<section id="cird" data-ch class="right"><article>
+  <p class="part">The dashboard</p><h2>CIRD</h2>
+  <p class="lead">Reads a non-disclosure agreement and tells you what’s missing.</p>
+  <p>It checks a PDF against ten standard clauses, flags missing or risky terms and exports a report. When it isn’t sure, it asks a person.</p>
+  <p>Language rules and a trained classifier find the clauses, fuzzy logic grades the risk, and a constraint solver checks that the results agree.</p>
+  <dl><div><dt>Clauses checked</dt><dd>10</dd></div><div><dt>Automated tests</dt><dd>38</dd></div></dl>
+  <p class="soft">Python, Scikit-learn, NLP, PyMuPDF, Streamlit</p>
+  <p class="links"><a class="btn" href="https://github.com/001PrakharBhardwaj/CIRD-Contract-Intelligence-Risk-Detection">See the code</a></p>
+</article></section>
 
-<div id="drive-ui">
-  <div id="route">
-    <svg id="map" aria-hidden="true"></svg>
-    <div id="stops" role="group" aria-label="Go to a project"></div>
-    <p id="progress"></p>
-  </div>
-  <p id="next"></p>
-  <p id="speed"><b>0</b> km/h</p>
-  <p id="lap"></p>
-  <div class="modes">
-    <button data-do="auto" aria-pressed="false">Autopilot</button>
-    <button data-do="free" aria-pressed="false" hidden>Free drive</button>
-    <button data-do="night" aria-pressed="false">Night</button>
-    <button data-do="camera">Driver’s view</button>
-    <button data-go="outside"><span class="wide">Back to s</span><span class="slim">S</span>tudio</button>
-  </div>
-  <div id="pedals">
-    <div><button data-key="left" aria-label="Steer left">◀</button><button data-key="right" aria-label="Steer right">▶</button></div>
-    <div><button data-key="hand">Drift</button><button data-key="brake">Brake</button><button data-key="gas">Go</button></div>
-  </div>
-</div>
+<section id="proctoring" data-ch><article>
+  <p class="part">The headlights</p><h2>AI Proctoring</h2>
+  <p class="lead">Watches an exam through the webcam, in real time.</p>
+  <div class="watch"></div>
+  <p>It spots phones, extra people, an empty chair and a student looking away, and notices when they switch to another window. Each event goes into a log.</p>
+  <p class="soft">Python, OpenCV, YOLOv8, MediaPipe</p>
+  <p class="links"><a class="btn" href="https://github.com/001PrakharBhardwaj/AI-Proctoring-System">See the code</a></p>
+</article></section>
 
-<p id="toast" role="status"></p>
-<aside id="panel" aria-live="polite" hidden></aside>
-<div id="fade"></div>
+<section id="experience" data-ch class="right"><article>
+  <p class="part">The luggage</p><h2>VentureX</h2>
+  <p class="lead">Full Stack Developer Intern, June to August 2026.</p>
+  <p>I worked in a team on LearnFlow, a learning management system for students, teachers, parents and admins. I built student-facing pages and reusable components, and connected the Student module to the backend.</p>
+  <p class="soft">React, TypeScript, Tailwind CSS, Vite</p>
+  <p class="links"><a class="btn" href="assets/Prakhar-Bhardwaj-Resume.pdf">Open my resume</a><a href="https://github.com/001PrakharBhardwaj/LearnFlow_LMS">LearnFlow on GitHub</a></p>
+</article></section>
 
-<main id="text">
-  <button class="back" data-do="car">Back to the car</button>
-  <p class="title">Prakhar Bhardwaj</p>
-  <section data-panel="about">
-    <h2>About me</h2>
-    <p class="lead">I build AI tools that run on your own computer, without sending your files anywhere.</p>
-    <p>I’m a third-year computer science student. I’ve built a video editor you direct in plain English, a phishing detector, a contract checker and a webcam exam monitor, and I’ve worked as a full-stack intern.</p>
-    <p>I’m looking for an AI or Python internship.</p>
-    <p class="links"><a class="btn" href="mailto:pra001khar@gmail.com">Email me</a> <a href="assets/Prakhar-Bhardwaj-Resume.pdf">Resume (PDF)</a></p>
-  </section>
-  <section data-panel="cineva">
-    <h2>Cineva</h2>
-    <p class="lead">A video editor you direct in plain English.</p>
-    <img src="assets/cineva-editor.webp" width="1917" height="1078" loading="lazy" alt="The Cineva editor, with a video preview, a timeline and a box for typing changes.">
-    <p>Give it raw footage and it returns a captioned talking video or a montage cut to the beat. Then type “shorten the intro” or “make shot 2 slow motion”.</p>
-    <p>The AI never touches the video directly. It writes an edit plan, and the plan is checked before every render. Everything runs on your computer.</p>
-    <p class="figure"><b>230</b> automated tests</p>
-    <p class="soft">Python, FastAPI, React, TypeScript, FFmpeg, Faster-Whisper, OpenCV, Ollama</p>
-    <p class="links"><a class="btn" href="https://github.com/001PrakharBhardwaj/Cineva">Cineva on GitHub</a></p>
-  </section>
-  <section data-panel="phishguard">
-    <h2>PhishGuard</h2>
-    <p class="lead">Scores a web address for phishing, and ignores the easy clues on purpose.</p>
-    <p>In the training data, every safe address used HTTPS, started with “www” and had no page path. A model could look accurate by spotting those habits alone. I removed them, so it has to read the name itself.</p>
-    <p class="figure"><b>235,795</b> addresses in the dataset</p>
-    <p>It combines Logistic Regression, Random Forest and Extra Trees, with 57 automated tests.</p>
-    <p class="soft">Python, Scikit-learn, Pandas, Streamlit</p>
-    <p class="links"><a class="btn" href="https://github.com/001PrakharBhardwaj/PhishGuard">PhishGuard on GitHub</a></p>
-  </section>
-  <section data-panel="cird">
-    <h2>CIRD</h2>
-    <p class="lead">Reads a non-disclosure agreement and points at what’s missing.</p>
-    <p>It checks a PDF against ten standard clauses, flags missing or risky terms and exports a report, all offline. When it isn’t sure, it asks a person.</p>
-    <p>Language rules and a trained classifier find the clauses, fuzzy logic grades the risk, and a constraint solver checks that the results agree.</p>
-    <p class="figure"><b>38</b> automated tests</p>
-    <p class="soft">Python, Scikit-learn, NLP, PyMuPDF, Streamlit</p>
-    <p class="links"><a class="btn" href="https://github.com/001PrakharBhardwaj/CIRD-Contract-Intelligence-Risk-Detection">CIRD on GitHub</a></p>
-  </section>
-  <section data-panel="proctoring">
-    <h2>AI Proctoring</h2>
-    <p class="lead">Watches an exam through the webcam, in real time.</p>
-    <p>It spots phones, extra people, an empty chair and a student looking away. It also notices when they switch to another window. Each event shows an alert and goes into a log.</p>
-    <p class="soft">Python, OpenCV, YOLOv8, MediaPipe</p>
-    <p class="links"><a class="btn" href="https://github.com/001PrakharBhardwaj/AI-Proctoring-System">AI Proctoring on GitHub</a></p>
-  </section>
-  <section data-panel="more">
-    <h2>More projects</h2>
-    <dl>
-      <div><dt><a href="https://github.com/001PrakharBhardwaj/PocketCloud">PocketCloud</a></dt><dd>Joins your laptop and phones into one private file library. In progress, in Rust.</dd></div>
-      <div><dt>FlightWise</dt><dd>Six months of US flights, and a model that predicts late arrivals before departure.</dd></div>
-      <div><dt><a href="https://github.com/001PrakharBhardwaj/Gesture-Spotify-Control">Gesture Spotify Control</a></dt><dd>Controls Spotify with hand gestures. Python.</dd></div>
-      <div><dt><a href="https://github.com/001PrakharBhardwaj/Luxury-Motors-Web-Development-Project">Luxury Motors</a></dt><dd>A car dealership website. Node.js and Express.</dd></div>
-      <div><dt><a href="https://github.com/001PrakharBhardwaj/Airport-Management-System">Airport Management System</a></dt><dd>A web project in JavaScript.</dd></div>
-      <div><dt>Android apps</dt><dd>A <a href="https://github.com/001PrakharBhardwaj/Media-Player-App-Mobile-App-Development-Project-">media player</a>, a <a href="https://github.com/001PrakharBhardwaj/Gallery-App-Mobile-App-Development-Project-">gallery</a> and a <a href="https://github.com/001PrakharBhardwaj/Currency-Converter-App-Mobile-DevelopmentProject-">currency converter</a>. Java.</dd></div>
-    </dl>
-  </section>
-  <section data-panel="experience">
-    <h2>Experience</h2>
-    <p class="lead">Full Stack Developer Intern, VentureX</p>
-    <p class="soft">June to August 2026</p>
-    <p>I worked in a team on LearnFlow, a learning management system for students, teachers, parents and admins. I built student-facing pages and reusable interface components, and connected the Student module to the backend’s REST APIs.</p>
-    <p class="soft">React, TypeScript, Tailwind CSS, Vite</p>
-    <p class="links"><a class="btn" href="assets/Prakhar-Bhardwaj-Resume.pdf">Open my resume</a> <a href="https://github.com/001PrakharBhardwaj/LearnFlow_LMS">LearnFlow on GitHub</a></p>
-  </section>
-  <section data-panel="skills">
-    <h2>Six cylinders, six kinds of skill</h2>
-    <dl>
-      <div data-cyl="0"><dt>Languages</dt><dd>Python, JavaScript, TypeScript, Java, C, SQL</dd></div>
-      <div data-cyl="1"><dt>Machine learning</dt><dd>Scikit-learn, Pandas, NumPy, NLP, TF-IDF, feature engineering, model evaluation</dd></div>
-      <div data-cyl="2"><dt>Computer vision</dt><dd>OpenCV, MediaPipe, YOLOv8</dd></div>
-      <div data-cyl="3"><dt>Generative AI</dt><dd>Ollama (local LLMs), Faster-Whisper, prompt engineering</dd></div>
-      <div data-cyl="4"><dt>Backend and web</dt><dd>FastAPI, REST APIs, Node.js, Express, React, Tailwind CSS, Streamlit</dd></div>
-      <div data-cyl="5"><dt>Tools and databases</dt><dd>Git, GitHub, Pytest, FFmpeg, Docker, MySQL, MongoDB</dd></div>
-    </dl>
-  </section>
-  <section data-panel="education">
-    <h2>Education</h2>
-    <p class="lead">B.Tech in Computer Science and Engineering</p>
-    <p>BML Munjal University, 2024 to 2028.</p>
-    <p class="figure"><b>7.97</b> CGPA</p>
-  </section>
-  <section data-panel="contact">
-    <h2>The passenger seat is free</h2>
-    <p class="lead">I’m looking for an AI or Python internship. If your team is building something, I’d like to hear about it.</p>
-    <p class="links"><a class="btn" href="mailto:pra001khar@gmail.com">pra001khar@gmail.com</a></p>
-    <p class="links"><a href="https://www.linkedin.com/in/prakharbhrdwj5896b">LinkedIn</a> <a href="https://github.com/001PrakharBhardwaj">GitHub</a> <a href="assets/Prakhar-Bhardwaj-Resume.pdf">Resume (PDF)</a></p>
-  </section>
+<section id="end" data-ch class="last"><div><p>That’s the car.</p><a class="btn go" href="drive.html" data-drive>Take it for a drive</a><p class="or">Or keep scrolling to meet who built it.</p></div></section>
 </main>
+
+<div class="sheet" id="about">
+  <div class="who"><h2>I’m a third-year computer science student looking for an AI or Python internship.</h2>
+    <div><p>I like tools that do useful work without sending your files anywhere. I study at BML Munjal University, 2024 to 2028, with a CGPA of 7.97.</p>
+    <p class="links"><a class="btn" href="mailto:pra001khar@gmail.com">Email me</a><a href="https://www.linkedin.com/in/prakharbhrdwj5896b">LinkedIn</a><a href="https://github.com/001PrakharBhardwaj">GitHub</a></p></div></div>
+  <h3>Specification</h3>
+  <dl class="spec">
+    <div><dt>Languages</dt><dd>Python, JavaScript, TypeScript, Java, C, SQL</dd></div>
+    <div><dt>Machine learning</dt><dd>Scikit-learn, Pandas, NumPy, NLP, TF-IDF, feature engineering, model evaluation</dd></div>
+    <div><dt>Computer vision</dt><dd>OpenCV, MediaPipe, YOLOv8</dd></div>
+    <div><dt>Generative AI</dt><dd>Ollama (local LLMs), Faster-Whisper, prompt engineering</dd></div>
+    <div><dt>Backend and web</dt><dd>FastAPI, REST APIs, Node.js, Express, React, Tailwind CSS, Streamlit</dd></div>
+    <div><dt>Tools and databases</dt><dd>Git, GitHub, Pytest, FFmpeg, Docker, MySQL, MongoDB</dd></div>
+  </dl>
+  <h3>Also in the garage</h3>
+  <dl class="spec">
+    <div><dt><a href="https://github.com/001PrakharBhardwaj/My-Portfolio">This website</a></dt><dd>The car, the road and every sound are made in code. JavaScript and Three.js.</dd></div>
+    <div><dt><a href="https://github.com/001PrakharBhardwaj/PocketCloud">PocketCloud</a></dt><dd>Joins your laptop and phones into one private file library. In progress, in Rust.</dd></div>
+    <div><dt>FlightWise</dt><dd>Six months of US flights, and a model that predicts late arrivals before departure.</dd></div>
+    <div><dt><a href="https://github.com/001PrakharBhardwaj/Gesture-Spotify-Control">Gesture Spotify Control</a></dt><dd>Controls Spotify with hand gestures. Python.</dd></div>
+    <div><dt><a href="https://github.com/001PrakharBhardwaj/Luxury-Motors-Web-Development-Project">Luxury Motors</a></dt><dd>A car dealership website. Node.js and Express.</dd></div>
+    <div><dt><a href="https://github.com/001PrakharBhardwaj/Airport-Management-System">Airport Management System</a></dt><dd>A web project in JavaScript.</dd></div>
+    <div><dt>Android apps</dt><dd>A <a href="https://github.com/001PrakharBhardwaj/Media-Player-App-Mobile-App-Development-Project-">media player</a>, a <a href="https://github.com/001PrakharBhardwaj/Gallery-App-Mobile-App-Development-Project-">gallery</a> and a <a href="https://github.com/001PrakharBhardwaj/Currency-Converter-App-Mobile-DevelopmentProject-">currency converter</a>. Java.</dd></div>
+  </dl>
+</div>
+<div id="veil"></div>
 <script type="module" src="js/main.js"></script>
-</body>
-</html>
+</body></html>

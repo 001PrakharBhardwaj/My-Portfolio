@@ -1,15 +1,21 @@
 # Prakhar Bhardwaj: portfolio
 
-My portfolio is a 3D sports car. The car tells you about me, and the road takes you to my projects.
+My portfolio is a 3D sports car. Scroll to walk around it, and each part opens to show something I've made. Then take it for a drive.
 
-- **Cockpit:** about me and education
-- **Engine:** six cylinders, one for each group of skills
-- **Boot:** experience and resume
-- **Drive:** a tour of my projects. The car stops at each one, and a big roadside screen plays a short demo of it
+It has two pages:
 
-"Go straight to my projects" on the first screen skips the car and starts the tour. Adding `#projects` to the address does the same.
+**The studio (`index.html`)** has all of my work.
 
-There is also a text version, which appears on its own if a device can't run 3D.
+- **Engine:** Cineva
+- **Lock:** PhishGuard, with a spot-the-fake-address game
+- **Dashboard:** CIRD
+- **Headlights:** AI Proctoring
+- **Luggage:** experience and resume
+- Below the car: about me, skills, smaller projects and contact
+
+**The drive (`drive.html`)** is only for fun, with no projects in it. It loads when someone asks for it, so the studio stays quick.
+
+The text is ordinary HTML, so the studio can still be read if a device can't run 3D.
 
 ## Run it
 
@@ -17,9 +23,9 @@ Double-click `start.bat` on Windows, or run `python serve.py` and open http://lo
 
 ## Driving
 
-W or ↑ to go, S or ↓ to brake, A/D or ←/→ to steer. C changes the view, N turns day to night, H sounds the horn. Autopilot does the driving for you.
+W or ↑ to go, S or ↓ to brake, A/D or ←/→ to steer. Hold Space in a corner to drift. C changes the view, N turns day to night, H sounds the horn and R goes back to the start. Drag to look around. Phones get buttons on the screen.
 
-The car keeps to a gentle pace, slows down beside each project and stops there. Visit all six stops to unlock a secret paint and free drive: no speed limit, with ramps, cones, drifting (hold Space in a corner) and lap times. Your best lap is saved in your browser.
+There are ramps, cones to knock over, drift scores and lap times. Your best lap is saved in your browser. The first full lap you drive yourself unlocks a secret paint, which works in the studio too.
 
 ## How it's made
 
@@ -27,16 +33,21 @@ Plain HTML, CSS and JavaScript with [Three.js](https://threejs.org), and no buil
 
 | File | What it does |
 | --- | --- |
-| `index.html` | The page and all the text |
-| `js/car.js` | The car |
+| `index.html`, `style.css` | The studio page and all the text |
+| `js/main.js` | Moves the camera around the car as you scroll |
+| `js/demos.js` | The small AI Proctoring demo |
 | `js/studio.js` | The showroom |
-| `js/posters.js` | A short demo of each project, for the roadside screens and the panels |
-| `js/world.js` | The road, the signs and the project stops |
-| `js/things.js` | Trees, hills, clouds and parked cars |
+| `drive.html`, `drive.css` | The drive page |
+| `js/drive.js` | Driving, cameras and controls |
+| `js/world.js` | The road, ground and sky |
 | `js/scenery.js` | Town, lake, tunnel, wind turbines, balloons and night lights |
-| `js/play.js` | Tyre marks and smoke, and the ramps, cones and lap times in free drive |
-| `js/main.js` | Camera, controls and driving |
-| `js/sound.js` | Engine, doors and other sounds |
+| `js/things.js` | Trees, hills, clouds and parked cars |
+| `js/play.js` | Ramps, cones, drifts, lap times, tyre marks and smoke |
+| `js/sound.js` | Engine and other sounds |
+| `js/car.js` | The car, used by both pages |
+| `js/paints.js` | Paint colours, remembered between the pages |
 | `js/env.js` | What the paint reflects, indoors and out |
 
-Adding `?debug` to the address exposes a `debug` object in the console for testing.
+To add a small project, copy a line under "Also in the garage" in `index.html`.
+
+Adding `?debug` to either address exposes a `debug` object in the console for testing.

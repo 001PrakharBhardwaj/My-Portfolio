@@ -1,11 +1,11 @@
 // Everything beside the road that isn't a project: town, lake, tunnel, turbines, balloons, lights.
 import * as THREE from 'three';
 
-export function addScenery({ group, mats, mesh, many, at, headingAt, locate, clear, near, L, N, P, T, HALF, rnd, stops, touch }) {
+export function addScenery({ group, mats, mesh, many, at, headingAt, locate, clear, L, N, P, T, HALF, rnd, touch }) {
   const M4 = new THREE.Object3D(), C = new THREE.Color();
   const TOWN = [.462, .545], TUNNEL = [.805, .85];
   const inSpan = (s, [a, b], pad = 0) => s > a * L - pad && s < b * L + pad;
-  const START = stops[0].s - 72;
+  const START = .10 * L - 72;
 
   /* ---------- lake, in the widest gap inside the loop ---------- */
   let lake = { x: 0, z: -120, r: 0 };
@@ -76,7 +76,7 @@ export function addScenery({ group, mats, mesh, many, at, headingAt, locate, cle
   const bulb = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), pool = new THREE.MeshBasicMaterial({ color: 0xffc987, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.4, '#777'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); pool.map = new THREE.CanvasTexture(c); }
   const lamps = [];
-  for (let s = 0; s < L; s += 23) { const st = near({ s }, 60); if (inSpan(s, TUNNEL, 12)) continue; { const m = s - stops.find((o) => o.id === 'more').s; if (m > -14 && m < 84) continue; } if (inSpan(s, TOWN, 10) || st || Math.abs(s - START) < 45) lamps.push(s); }
+  for (let s = 0; s < L; s += 23) { if (inSpan(s, TUNNEL, 12)) continue; if (inSpan(s, TOWN, 10) || Math.abs(s - START) < 45) lamps.push(s); }
   const lp = (s, side) => at(s, side), heads = lamps.map((s) => { const p = lp(s, HALF + 1.1); return [p.x, 6.6, p.z, headingAt(s)]; });
   many(new THREE.CylinderGeometry(.07, .11, 6.8, 8), mats.dark, lamps.map((s) => { const p = lp(s, HALF + 2.6); return [p.x, 3.4, p.z]; }));
   many(new THREE.BoxGeometry(.1, .1, 1.9), mats.dark, lamps.map((s) => { const p = lp(s, HALF + 1.7); return [p.x, 6.75, p.z, headingAt(s)]; }));
@@ -89,9 +89,9 @@ export function addScenery({ group, mats, mesh, many, at, headingAt, locate, cle
   for (let s = 0, n = 0; s < L; s += 1.5, n++) {
     const i = Math.round(s / L * N) % N, k = bend(i); if (Math.abs(k) < .0125 || inSpan(s, TOWN, 4)) continue;
     if (!inSpan(s, TUNNEL, 2)) for (const e of [-1, 1]) { const p = at(s, e * (HALF + .28)); (n % 2 ? kerbA : kerbB).push([p.x, n % 2 ? .035 : .041, p.z, headingAt(s)]); }
-    const out = -Math.sign(k); if (n % 2 === 0 && !inSpan(s, TUNNEL, 14) && !inSpan(s, TOWN, 4) && !near({ s }, 62) && Math.abs(s - START) > 30) {
+    const out = -Math.sign(k); if (n % 2 === 0 && !inSpan(s, TUNNEL, 14) && !inSpan(s, TOWN, 4) && Math.abs(s - START) > 30) {
       const p = at(s, out * (HALF + 2.3)); rails.push([p.x, .72, p.z, headingAt(s)]); if (n % 4 === 0) railPosts.push([p.x, .4, p.z, headingAt(s)]);
-      if (n % 12 === 0 && !near({ s: s + 72 }, 140)) { const q = at(s, out * (HALF + 3)); arrows.push({ q, h: headingAt(s), out }); }
+      if (n % 12 === 0) { const q = at(s, out * (HALF + 3)); arrows.push({ q, h: headingAt(s), out }); }
     }
   }
   const kg = new THREE.BoxGeometry(1.5, .09, .62); many(kg, mats.accent, kerbA); many(kg, mats.light, kerbB);
@@ -138,7 +138,7 @@ export function addScenery({ group, mats, mesh, many, at, headingAt, locate, cle
     mesh(new THREE.BoxGeometry(1.9, 1.5, 1.9), mats.trunk, 0, 0, 0, g); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) mesh(new THREE.CylinderGeometry(.03, .03, 3, 4), mats.dark, a * .85, 2.1, b * .85, g);
     return { g, y, p: i * 1.7 };
   });
-  const rocks = spots(110, () => { const p = at(rnd() * L, (rnd() < .5 ? -1 : 1) * (HALF + 3.5 + rnd() ** 2 * 40)); if (!clear(p.x, p.z, HALF + 3) || !free(p.x, p.z) || near(locate(p.x, p.z), 60)) return; const k = .3 + rnd() ** 2 * 1.5; return [p.x, k * .25, p.z, rnd() * 6, [k * 1.3, k * .8, k]]; }, 3000);
+  const rocks = spots(110, () => { const p = at(rnd() * L, (rnd() < .5 ? -1 : 1) * (HALF + 3.5 + rnd() ** 2 * 40)); if (!clear(p.x, p.z, HALF + 3) || !free(p.x, p.z)) return; const k = .3 + rnd() ** 2 * 1.5; return [p.x, k * .25, p.z, rnd() * 6, [k * 1.3, k * .8, k]]; }, 3000);
   many(new THREE.DodecahedronGeometry(1, 0), mats.rock, rocks);
   const blade = new THREE.ConeGeometry(.055, .6, 3); const tuft = new THREE.BufferGeometry();
   { const all = [], nor = [], ix = []; [[0, 0, 0], [.16, .3, .08], [-.15, -.28, .06], [.03, .2, -.16]].forEach(([x, r, z]) => { const g = blade.clone().rotateZ(r).translate(x, .24, z), o = all.length / 3; all.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); ix.push(...[...g.index.array].map((v) => v + o)); }); tuft.setAttribute('position', new THREE.Float32BufferAttribute(all, 3)); tuft.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); tuft.setIndex(ix); }
@@ -150,7 +150,7 @@ export function addScenery({ group, mats, mesh, many, at, headingAt, locate, cle
     many(new THREE.BoxGeometry(.8, .01, .8), mats.dark, chk[0]); many(new THREE.BoxGeometry(.8, .01, .8), mats.line, chk[1]);
     const h = headingAt(START), g = new THREE.Group(), p = at(START, 0); g.position.copy(p); g.rotation.y = h; group.add(g); // x along the road, z to its right
     const c = document.createElement('canvas'); c.width = 1400; c.height = 170; const x = c.getContext('2d'), tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
-    const draw = () => { x.fillStyle = '#17120f'; x.fillRect(0, 0, 1400, 170); x.fillStyle = '#fff'; x.font = '800 104px Archivo, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('START', 700, 122); for (let i = 0; i < 24; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) { x.fillRect(i % 12 * 42 + (i > 11 ? 896 : 0), j * 42.5, 42, 42.5); } tx.needsUpdate = true; }; draw(); document.fonts?.ready.then(draw);
+    const draw = () => { x.fillStyle = '#17120f'; x.fillRect(0, 0, 1400, 170); x.fillStyle = '#fff'; x.font = '800 104px "Mona Sans", Arial, sans-serif'; x.textAlign = 'center'; x.fillText('START', 700, 122); for (let i = 0; i < 24; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) { x.fillRect(i % 12 * 42 + (i > 11 ? 896 : 0), j * 42.5, 42, 42.5); } tx.needsUpdate = true; }; draw(); document.fonts?.ready.then(draw);
     for (const z of [-7.2, 7.2]) mesh(new THREE.BoxGeometry(.5, 7.6, .5), mats.accent, 0, 3.8, z, g);
     mesh(new THREE.BoxGeometry(.7, 1.9, 15.6), mats.accent, 0, 7.1, 0, g); const f = mesh(new THREE.PlaneGeometry(14.6, 1.6), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false }), -.37, 7.1, 0, g); f.rotation.y = -Math.PI / 2;
     const people = [[], [], []];

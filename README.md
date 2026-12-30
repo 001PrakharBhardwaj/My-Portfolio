@@ -44,7 +44,9 @@ Plain HTML, CSS and JavaScript with [Three.js](https://threejs.org), and no buil
 | `js/things.js` | Trees, hills, clouds and parked cars |
 | `js/play.js` | Ramps, cones, drifts, lap times, tyre marks and smoke |
 | `js/sound.js` | Engine and other sounds |
-| `js/car.js` | The car, used by both pages |
+| `js/car.js` | The car's materials and moving parts, used by both pages |
+| `assets/car.bin` | The car's shape, made ahead of time so that pages load quickly |
+| `tools/` | Makes `car.bin`. After changing `tools/car-source.js`, run `python tools/bake.py` and open http://localhost:5190/tools/bake.html |
 | `js/paints.js` | Paint colours, remembered between the pages |
 | `js/env.js` | What the paint reflects, indoors and out |
 

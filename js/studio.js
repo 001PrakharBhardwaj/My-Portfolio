@@ -1,8 +1,7 @@
 // The showroom: a seamless backdrop, and a turntable.
 import * as THREE from 'three';
-import { Reflector } from 'three/addons/objects/Reflector.js';
 
-export function createStudio(touch, hide = []) { // hide: parts of the car too deep inside to show in the floor
+export function createStudio() {
   const group = new THREE.Group();
   const U = { bg: { value: new THREE.Color() }, lit: { value: 0 } };
   // floor and wall share one colour where they meet, so there is no visible corner
@@ -13,16 +12,12 @@ export function createStudio(touch, hide = []) { // hide: parts of the car too d
   const floor = new THREE.Mesh(new THREE.CircleGeometry(26, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, depthWrite: false, vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 p;${shade}void main(){gl_FragColor=vec4(room(length(p),0.),1.);\n#include <colorspace_fragment>\n${dither}}` }));
   floor.position.y = -.004; floor.renderOrder = -4; group.add(floor);
 
-  const fade = { ...Reflector.ReflectorShader, name: 'FadingReflector',
-    vertexShader: Reflector.ReflectorShader.vertexShader.replace('varying vec4 vUv;', 'varying vec4 vUv;varying vec2 vP;').replace('vUv = textureMatrix', 'vP=position.xy;vUv = textureMatrix'),
-    // several taps, further apart the higher the thing reflected: polished, not wet
-    fragmentShader: `uniform vec3 color;uniform sampler2D tDiffuse;varying vec4 vUv;varying vec2 vP;
-      void main(){vec2 u=vUv.xy/vUv.w;vec3 c=vec3(0.);float r=.0022;for(int i=-1;i<=1;i++)c+=texture2D(tDiffuse,u+vec2(float(i)*r,float(i*i)*r)).rgb;c*=.3333;
-      float d=length(vP);float a=.34*(1.-smoothstep(2.,7.6,d));gl_FragColor=vec4(c,a);\n#include <colorspace_fragment>\n}` };
-  const mirror = new Reflector(new THREE.CircleGeometry(7.6, 64), { textureWidth: touch ? 448 : 704, textureHeight: touch ? 448 : 704, shader: fade, multisample: touch ? 0 : 2 });
-  mirror.material.transparent = true; mirror.material.depthWrite = false; mirror.rotation.x = -Math.PI / 2; mirror.position.y = .002; group.add(mirror);
-  const draw = mirror.onBeforeRender; mirror.onBeforeRender = (...a) => { const was = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; }); draw.apply(mirror, a); hide.forEach((o, i) => { o.visible = was[i]; }); };
+  // the same floor again, laid thinly over the mirrored car so that it shows through as a reflection
+  const gloss = new THREE.Mesh(new THREE.CircleGeometry(7.6, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...U, k: { value: 0 } }, transparent: true, depthWrite: false, vertexShader: 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 p;uniform float k;${shade}void main(){float d=length(p);gl_FragColor=vec4(room(d,0.),1.-.34*k*(1.-smoothstep(2.,7.6,d)));\n#include <colorspace_fragment>\n}` }));
+  gloss.renderOrder = -3; group.add(gloss);
   const catcher = new THREE.Mesh(new THREE.CircleGeometry(9, 48), new THREE.ShadowMaterial({ opacity: .3 })); catcher.rotation.x = -Math.PI / 2; catcher.position.y = .004; catcher.receiveShadow = true; group.add(catcher);
+
+  const twin = new THREE.PerspectiveCamera(), FLIP = new THREE.Matrix4().makeScale(1, -1, 1); twin.matrixWorldAutoUpdate = false;
 
   // turntable
   const line = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
@@ -31,7 +26,18 @@ export function createStudio(touch, hide = []) { // hide: parts of the car too d
   for (let i = 0; i < 120; i++) { const a = i / 120 * Math.PI * 2; O.position.set(Math.cos(a) * 3.24, .01, Math.sin(a) * 3.24); O.rotation.y = -a; O.scale.x = i % 10 ? .6 : 1.4; O.updateMatrix(); ticks.setMatrixAt(i, O.matrix); } group.add(ticks);
 
   return {
-    group, mirror,
+    group,
+    // Draws the room, then the car upside down as seen in the floor, then the car itself. The reflection uses the very same materials, so it needs nothing extra from the graphics card.
+    render(renderer, scene, camera, car, k, hide) {
+      const gl = renderer.getContext(); gloss.visible = k > .01; if (!gloss.visible) { renderer.autoClear = true; renderer.render(scene, camera); return; }
+      if (!this.turn) { const set = gl.frontFace.bind(gl); let now = gl.CCW, over = false; const other = (m) => (m === gl.CW ? gl.CCW : gl.CW); gl.frontFace = (m) => { now = m; set(over ? other(m) : m); }; this.turn = (on) => { over = on; gl.frontFace(now); }; } // a mirror swaps inside and outside
+      const rest = group.children.filter((o) => o !== wall && o !== floor && o.visible); gloss.material.uniforms.k.value = k; renderer.autoClear = true;
+      car.visible = false; rest.forEach((o) => { o.visible = false; }); renderer.render(scene, camera);
+      renderer.autoClear = false; group.visible = false; car.visible = true; const was = hide.map((o) => o.visible); hide.forEach((o) => { o.visible = false; });
+      camera.updateMatrixWorld(); twin.projectionMatrix.copy(camera.projectionMatrix); twin.projectionMatrixInverse.copy(camera.projectionMatrixInverse); twin.matrixWorld.multiplyMatrices(FLIP, camera.matrixWorld); twin.matrixWorldInverse.copy(twin.matrixWorld).invert();
+      this.turn(true); renderer.render(scene, twin); this.turn(false);
+      hide.forEach((o, i) => { o.visible = was[i]; }); group.visible = true; rest.forEach((o) => { o.visible = true; }); wall.visible = floor.visible = false; renderer.clearDepth(); renderer.render(scene, camera); wall.visible = floor.visible = true; renderer.autoClear = true;
+    },
     setPalette(bg) { U.bg.value.set(bg); },
     setLight(k) { U.lit.value = k; line.opacity = k * .85; catcher.material.opacity = .34 * k; },
   };

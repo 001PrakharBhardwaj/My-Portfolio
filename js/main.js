@@ -35,28 +35,33 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = mat
 }
 
 /* ---------- where we are on the page ---------- */
-const chapters = $$('[data-ch]'); let mids = [];
+let snap = true; // the camera goes straight to its place instead of flying there
+const chapters = $$('[data-ch]'), about = $('#about'); let mids = [], aboutTop = 1e9;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
-function measure() { mids = chapters.map((c) => { const r = c.getBoundingClientRect(); return r.top + scrollY + r.height / 2; }); }
+function measure() { mids = chapters.map((c) => { const r = c.getBoundingClientRect(); return r.top + scrollY + r.height / 2; }); aboutTop = about.getBoundingClientRect().top + scrollY; }
 function where() { // 0 is the first chapter, 1 the second; it rests at each one
   const y = scrollY + innerHeight / 2; if (y <= mids[0]) return 0;
   const i = mids.findIndex((m, k) => y < (mids[k + 1] ?? Infinity)); if (i >= mids.length - 1) return mids.length - 1;
-  return i + smooth(.2, .8, (y - mids[i]) / (mids[i + 1] - mids[i]));
+  return i + smooth(.1, .9, (y - mids[i]) / (mids[i + 1] - mids[i]));
 }
 const links = $$('header nav a');
 function mark() {
-  const s = where(), id = $('#about').getBoundingClientRect().top < innerHeight / 2 ? 'about' : chapters[Math.round(s)].id;
+  const s = where(), id = aboutTop - scrollY < innerHeight / 2 ? 'about' : chapters[Math.round(s)].id;
   links.forEach((a) => (a.hash === '#' + id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
   const on = $('header nav [aria-current]'), nav = $('header nav'); if (on && on !== mark.on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 60; mark.on = on;
   root.classList.toggle('past', scrollY > innerHeight * .4);
 }
 addEventListener('scroll', mark, { passive: true }); addEventListener('resize', measure); new ResizeObserver(() => { measure(); mark(); }).observe($('main'));
-// a link to a chapter lands with the chapter in the middle of the screen
-document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'), i = a ? chapters.findIndex((c) => '#' + c.id === a.hash) : -1; if (i < 0) return; e.preventDefault(); history.replaceState(null, '', a.hash); scrollTo({ top: i ? mids[i] - innerHeight / 2 : 0 }); });
+// Menu links: a neighbouring chapter is a smooth glide; anything further is a quick fade, not a race through the whole tour.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]'); if (!a) return; const i = chapters.findIndex((c) => '#' + c.id === a.hash); if (i < 0 && a.hash !== '#about') return;
+  e.preventDefault(); history.replaceState(null, '', a.hash); measure(); const top = i < 0 ? aboutTop : i ? mids[i] - innerHeight / 2 : 0;
+  if (Math.abs(top - scrollY) < innerHeight * 2.6 || calm) { scrollTo({ top }); return; }
+  $('#veil').classList.add('on'); setTimeout(() => { scrollTo({ top, behavior: 'instant' }); snap = true; setTimeout(() => $('#veil').classList.remove('on'), 60); }, 230);
+});
 measure(); mark();
 
 /* ---------- off to the ride, and back ---------- */
-let snap = true; // the camera starts at its place instead of flying there
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-drive]'); if (!a || e.ctrlKey || e.metaKey || e.shiftKey || calm) return;
   e.preventDefault(); $('#veil').classList.add('on'); setTimeout(() => { location.href = a.href; }, 380);
@@ -68,16 +73,17 @@ document.addEventListener('click', (e) => {
   if (to) { jump(); addEventListener('load', () => setTimeout(jump)); }
 }
 
-try { stage(); } catch (err) { console.error(err); }
+stage().catch((err) => console.error(err)); // without 3D, the page still reads fine
 
-function stage() {
+async function stage() {
   const canvas = $('#stage');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; // redrawn only when a part of the car moves
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .04, 80);
-  const car = createCar(); scene.add(car.group);
-  const room = createStudio(touch, [car.cabin, car.engine]); scene.add(room.group);
-  const key = new THREE.DirectionalLight(0xffffff, .7); key.position.set(2.5, 9, 3.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .02;
+  const loading = createCar(); const envs = {}, envFor = (i) => (envs[i] ??= studioEnv(renderer, paints()[i].room)); envFor(chosen()); // the reflections are worked out while the car downloads
+  const car = await loading; scene.add(car.group);
+  const room = createStudio(); scene.add(room.group);
+  const key = new THREE.DirectionalLight(0xffffff, .7); key.position.set(2.5, 9, 3.5); key.castShadow = true; key.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .02;
   Object.assign(key.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 30 }); scene.add(key);
   const blob = (() => {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); x.filter = 'blur(22px)'; x.fillStyle = '#000'; x.beginPath(); x.roundRect(62, 56, 388, 144, 50); x.fill();
@@ -85,10 +91,10 @@ function stage() {
   })(); car.group.add(blob);
 
   /* paint */
-  let env, dirty = true; const box = $('.paint');
+  let dirty = true; const box = $('.paint');
   function paint(i) {
     const p = paints()[i]; car.setPaint(p.paint, p.accent, p.flip); room.setPalette(p.room); store.set('paint', i);
-    env?.dispose(); env = studioEnv(renderer, p.room); scene.environment = env;
+    scene.environment = envFor(i);
     for (const [k, v] of [['--room', p.room], ['--ink', p.ink], ['--paint', p.ui]]) root.style.setProperty(k, v);
     markPaint(box, i); dirty = true;
   }
@@ -136,21 +142,22 @@ function stage() {
   }
   const bump = (s, a, b, c, d) => smooth(a, b, s) * (1 - smooth(c, d, s));
 
-  let W = 0, H = 0, quality = Math.min(devicePixelRatio, touch ? 1.6 : 1.8);
-  function size() { W = canvas.clientWidth; H = canvas.clientHeight; renderer.setPixelRatio(quality); renderer.setSize(W, H, false); dirty = true; }
+  let W = 0, H = 0, trim = 1; // trim drops if this computer can't keep up
+  function size() { W = canvas.clientWidth; H = canvas.clientHeight; const quality = Math.min(devicePixelRatio, 1.6, Math.sqrt((touch ? 1.3e6 : 2.1e6) / (W * H))) * trim; renderer.setPixelRatio(quality); renderer.setSize(W, H, false); dirty = true; }
   addEventListener('resize', size); size();
   const eye = { x: 0, y: 0, tx: 0, ty: 0 }; if (!touch && !calm) addEventListener('pointermove', (e) => { eye.tx = e.clientX / innerWidth - .5; eye.ty = e.clientY / innerHeight - .5; });
 
-  let s = where(), last = 0, slow = 0, shown = false;
+  let s = where(), lead = s, last = 0, took = 0, count = 0, shown = false, posed = '';
   function draw(now) {
     requestAnimationFrame(draw);
     const gap = now - last, dt = Math.min(.05, gap / 1000); last = now;
-    if ($('#about').getBoundingClientRect().top <= 0) return; // the page has covered the car
-    const goal = where(), ease = calm ? 1 : 1 - Math.exp(-dt * 5), was = s;
-    if (snap) { s = goal; snap = false; dirty = true; } s += (goal - s) * ease; if (Math.abs(goal - s) < .0004) s = goal;
+    if (scrollY >= aboutTop) { count = took = 0; return; } // the page has covered the car
+    const goal = where(), ease = calm ? 1 : 1 - Math.exp(-dt * 10), was = s;
+    if (snap) { s = lead = goal; snap = false; dirty = true; }
+    lead += (goal - lead) * ease; s += (lead - s) * ease; if (Math.abs(goal - s) < .0003) s = lead = goal; // two soft steps, so it eases in as well as out
     const ex = eye.x, ey = eye.y; eye.x += (eye.tx - eye.x) * ease; eye.y += (eye.ty - eye.y) * ease;
     const firing = !calm && Math.abs(s - 1) < .3;
-    if (!dirty && !firing && s === was && Math.abs(ex - eye.x) + Math.abs(ey - eye.y) < .0002) return;
+    if (!dirty && !firing && s === was && Math.abs(ex - eye.x) + Math.abs(ey - eye.y) < .0002) { count = took = 0; return; }
     dirty = false;
 
     const upright = W / H < .95, v = view(s, upright ? mix(2.1, 3, smooth(5.2, 6, s)) * clamp(.5 / (W / H), .6, 1) : clamp(1.6 / (W / H), 1, 1.5));
@@ -160,16 +167,21 @@ function stage() {
     // the car sits beside the card, or above it on a phone
     if (upright) camera.setViewOffset(W, H, 0, H * mix(-.13, .2, bump(s, .1, .7, 5.3, 5.9)), W, H); else camera.setViewOffset(W, H, -v.side * W * .21, -H * .11 * (1 - bump(s, .1, .7, 5.3, 5.9)), W, H);
 
-    Object.assign(car.state, { deck: bump(s, .45, .95, 1.1, 1.5), doorR: 1.35 * Math.max(bump(s, 2.08, 2.4, 2.7, 2.95), bump(s, 3.05, 3.3, 3.6, 3.9)), bonnet: bump(s, 4.5, 4.95, 5.1, 5.6), doorL: 0 }); car.pose();
+    Object.assign(car.state, { deck: bump(s, .45, .95, 1.1, 1.5), doorR: 1.35 * Math.max(bump(s, 2.08, 2.4, 2.7, 2.95), bump(s, 3.05, 3.3, 3.6, 3.9)), bonnet: bump(s, 4.5, 4.95, 5.1, 5.6), doorL: 0 }); const pose = Object.values(car.state).join(); if (pose !== posed) { posed = pose; car.pose(); renderer.shadowMap.needsUpdate = true; }
+    const shine = Math.max(1 - smooth(.45, .8, s), bump(s, 3.6, 3.95, 4.2, 4.55), smooth(5.45, 5.8, s));
     const dark = bump(s, 3.55, 3.95, 4.1, 4.5), lit = 1 - dark * .86, inside = bump(s, 2.6, 2.9, 3.1, 3.4);
     car.lights(dark > .25); car.setGlare(dark); car.tint(inside > .2 ? .2 : .55);
     scene.environmentIntensity = .1 + lit * .95; key.intensity = .7 * lit; room.setLight(lit); blob.material.opacity = .25 + .45 * lit;
     car.cylinders.forEach((c, i) => { c.mat.emissiveIntensity = firing ? .7 * Math.max(0, Math.sin(now / 260 - i * 1.05)) ** 4 : 0; });
-    renderer.render(scene, camera);
+    room.render(renderer, scene, camera, car.group, shine, [car.cabin, car.engine, car.boot]);
     if (!shown) { shown = true; canvas.classList.add('on'); }
-    // drop the resolution if this computer is struggling
-    slow = gap > 34 && gap < 400 && s !== was ? slow + 1 : Math.max(0, slow - .3); if (slow > 25 && quality > .8) { quality = Math.max(.8, quality * .8); slow = 0; size(); }
+    // if this computer can't hold a smooth rate, draw slightly fewer pixels
+    if (gap < 200 && ++count > 8) took += gap; if (count === 38) { if (took / 30 > 21 && trim > .55) { trim *= .84; size(); } count = took = 0; }
   }
-  paint(chosen()); requestAnimationFrame(draw);
-  if (new URLSearchParams(location.search).has('debug')) window.debug = { car, camera, K, paint, jump() { s = where(); dirty = true; }, redraw() { dirty = true; } };
+  paint(chosen());
+  // Get every part ready before showing anything, so nothing stutters the first time it comes into view.
+  const all = []; car.group.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; all.push(o); } });
+  camera.position.set(7, 1.5, 4); camera.lookAt(0, .5, 0); renderer.shadowMap.needsUpdate = true; await renderer.compileAsync(scene, camera); renderer.render(scene, camera); all.forEach((o) => { o.frustumCulled = true; });
+  dirty = true; requestAnimationFrame(draw);
+  if (new URLSearchParams(location.search).has('debug')) window.debug = { renderer, scene, car, camera, K, paint, jump() { s = where(); dirty = true; }, redraw() { dirty = true; } };
 }

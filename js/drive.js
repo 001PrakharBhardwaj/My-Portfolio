@@ -16,16 +16,17 @@ const leave = (href) => { sound.stop(); const v = $('#veil'); v.classList.add('o
 $('.back').onclick = (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); leave(e.currentTarget.href); };
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
-try { boot(); } catch (err) { console.error(err); $('#veil p').innerHTML = 'This device can’t run the 3D drive.<br><a href="index.html">Back to the portfolio</a>'; }
+boot().catch((err) => { console.error(err); $('#veil p').innerHTML = 'This device can’t run the 3D drive.<br><a href="index.html">Back to the portfolio</a>'; });
 
-function boot() {
+async function boot() {
   const canvas = $('#stage');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  let quality = Math.min(devicePixelRatio, touch ? 1.6 : 1.8);
+  let quality = Math.min(devicePixelRatio, 1.6, Math.sqrt((touch ? 1.3e6 : 2.1e6) / (innerWidth * innerHeight)));
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(46, 1, .45, 1400);
-  const car = createCar(); scene.add(car.group); [car.cabin, car.engine].forEach((g) => g.traverse((o) => { if (o.isMesh) o.castShadow = false; })); // hidden by the body
-  const world = createWorld(touch); scene.add(world.group); scene.fog = new THREE.Fog('#fff', 60, 780);
+  const loading = createCar(), world = createWorld(touch); scene.add(world.group); // the road is built while the car downloads
+  const car = await loading; scene.add(car.group); [car.cabin, car.engine].forEach((g) => g.traverse((o) => { if (o.isMesh) o.castShadow = false; })); // hidden by the body
+  scene.fog = new THREE.Fog('#fff', 60, 780);
   const hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.25); scene.add(hemi);
   const key = new THREE.DirectionalLight(0xffffff, 2.9); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .02;
   Object.assign(key.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 160 }); scene.add(key, key.target);
@@ -177,7 +178,7 @@ function boot() {
     if (raw > 1 || document.hidden) return;
     took += raw; if (++frames >= 24 && took > 1 || took > 3) { const avg = took / frames; frames = took = 0; if (avg > .0205) heavy = avg; }
   }
-  paint(chosen()); car.lights(true); car.tint(.22); car.pose(); toStart(); step(.001); renderer.compile(scene, camera);
+  paint(chosen()); car.lights(true); car.tint(.22); car.pose(); toStart(); step(.001); await renderer.compileAsync(scene, camera); renderer.render(scene, camera);
   if (new URLSearchParams(location.search).has('debug')) window.debug = { car, world, play, D, scene, camera, renderer, keys, putCar, setAuto, paint, run(s) { for (let i = 0; i < s * 30; i++) step(1 / 30); renderer.render(scene, camera); } };
   setTimeout(() => { last = performance.now(); requestAnimationFrame(frame); }, 30);
 }

@@ -10,6 +10,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,400..700&display=swap">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" href="assets/car.bin" as="fetch" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/car.js">
+<link rel="modulepreload" href="js/studio.js">
+<link rel="modulepreload" href="js/env.js">
+<link rel="modulepreload" href="js/demos.js">
+<link rel="modulepreload" href="js/paints.js">
 </head><body>
 <canvas id="stage" aria-hidden="true"></canvas>
 <header><a class="me" href="#car">Prakhar Bhardwaj</a>
@@ -24,7 +33,7 @@
 <section id="cineva" data-ch class="right"><article>
   <p class="part">The engine</p><h2>Cineva</h2>
   <p class="lead">A video editor you direct in plain English.</p>
-  <a href="assets/cineva-editor.webp"><img src="assets/cineva-editor.webp" width="1917" height="1078" alt="The Cineva video editor, with a preview, a timeline and a box for typing changes"></a>
+  <a href="assets/cineva-editor.webp"><img src="assets/cineva-editor.webp" loading="lazy" decoding="async" width="1917" height="1078" alt="The Cineva video editor, with a preview, a timeline and a box for typing changes"></a>
   <p>Give it raw footage and it returns a captioned talking video, or a montage cut to the beat. Then type “shorten the intro”. The AI only writes an edit plan, and the plan is checked before every render.</p>
   <dl><div><dt>Automated tests</dt><dd>230</dd></div><div><dt>Files sent online</dt><dd>None</dd></div></dl>
   <p class="soft">Python, FastAPI, React, TypeScript, FFmpeg, Ollama</p>

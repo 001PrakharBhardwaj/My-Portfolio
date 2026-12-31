@@ -5,6 +5,7 @@ import { createStudio } from './studio.js';
 import { studioEnv } from './env.js';
 import { proctoring, esc } from './demos.js';
 import { paints, chosen, store, swatches, mark as markPaint } from './paints.js';
+import { intro } from './intro.js';
 
 const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
 const root = document.documentElement;
@@ -74,7 +75,7 @@ document.addEventListener('click', (e) => {
   if (to) { jump(); addEventListener('load', () => setTimeout(jump)); }
 }
 
-stage().catch((err) => console.error(err)); // without 3D, the page still reads fine
+stage().catch((err) => { console.error(err); intro.fail(); }); // without 3D, the page still reads fine
 
 async function stage() {
   const canvas = $('#stage');
@@ -149,10 +150,12 @@ async function stage() {
   addEventListener('resize', size); size();
   const eye = { x: 0, y: 0, tx: 0, ty: 0 }; if (!touch && !calm) addEventListener('pointermove', (e) => { eye.tx = e.clientX / innerWidth - .5; eye.ty = e.clientY / innerHeight - .5; });
 
-  let s = where(), lead = s, last = 0, took = 0, count = 0, shown = false, posed = '';
+  let s = where(), lead = s, last = 0, took = 0, count = 0, shown = false, posed = '', awake = !intro.busy;
   function draw(now) {
     requestAnimationFrame(draw);
     const gap = now - last, dt = Math.min(.05, gap / 1000); last = now;
+    if (intro.waiting) return; // nothing to see behind the opening yet
+    if (intro.busy) { dirty = true; eye.tx = eye.ty = 0; } else if (!awake) { awake = true; dirty = true; }
     if (scrollY >= aboutTop) { count = took = 0; return; } // the page has covered the car
     const goal = where(), ease = calm ? 1 : 1 - Math.exp(-dt * 10), was = s;
     if (snap) { s = lead = goal; snap = false; dirty = true; }
@@ -160,8 +163,13 @@ async function stage() {
     const ex = eye.x, ey = eye.y; eye.x += (eye.tx - eye.x) * ease; eye.y += (eye.ty - eye.y) * ease;
     const firing = !calm && Math.abs(s - 1) < .3;
     if (!dirty && !firing && s === was && Math.abs(ex - eye.x) + Math.abs(ey - eye.y) < .0002) { count = took = 0; return; }
-    dirty = false;
-
+    dirty = false; frame(s, now, firing, intro.light(), intro.glow());
+    if (!shown) { shown = true; canvas.classList.add('on'); }
+    // if frames are late again and again (not just once), draw slightly fewer pixels
+    if (intro.busy) { count = took = 0; return; }
+    if (++count > 8 && gap > 21) took++; if (count === 48) { if (took > 16 && trim > .55) { trim *= .84; size(); } count = took = 0; }
+  }
+  function frame(s, now, firing, up, glow, mirror = 1) { // up is how far the studio lights have come on, glow is the headlights during the opening
     const upright = W / H < .95, v = view(s, upright ? mix(2.1, 3, smooth(5.2, 6, s)) * clamp(.5 / (W / H), .6, 1) : clamp(1.6 / (W / H), 1, 1.5));
     const near = smooth(1.2, 3, v.pos.distanceTo(v.at)), side = V3(0, 1, 0).cross(v.pos.clone().sub(v.at)).normalize();
     v.pos.addScaledVector(side, eye.x * (.06 + .5 * near)); v.pos.y = Math.max(.12, v.pos.y - eye.y * (.03 + .3 * near));
@@ -171,19 +179,29 @@ async function stage() {
 
     Object.assign(car.state, { deck: bump(s, .45, .95, 1.1, 1.5), doorR: 1.35 * Math.max(bump(s, 2.08, 2.4, 2.7, 2.95), bump(s, 3.05, 3.3, 3.6, 3.9)), bonnet: bump(s, 4.5, 4.95, 5.1, 5.6), doorL: 0 }); const pose = Object.values(car.state).join(); if (pose !== posed) { posed = pose; car.pose(); renderer.shadowMap.needsUpdate = true; }
     const shine = Math.max(1 - smooth(.45, .8, s), bump(s, 3.6, 3.95, 4.2, 4.55), smooth(5.45, 5.8, s));
-    const dark = bump(s, 3.55, 3.95, 4.1, 4.5), lit = 1 - dark * .86, inside = bump(s, 2.6, 2.9, 3.1, 3.4);
-    car.lights(dark > .25); car.setGlare(dark); car.tint(inside > .2 ? .2 : .55);
+    const dark = bump(s, 3.55, 3.95, 4.1, 4.5), lit = (1 - dark * .86) * up, inside = bump(s, 2.6, 2.9, 3.1, 3.4);
+    car.lights(dark > .25); car.setGlare(dark);
+    if (glow) { car.lights(true); car.setGlare(glow * 1.47 - .47); car.M.head.color.set(0x55585f).lerp(WHITE, glow); car.M.tail.color.set(0x5a0a06).lerp(RED, glow); } // fades all the way out, so the lamps don't snap off
+    car.tint(inside > .2 ? .2 : .55);
     scene.environmentIntensity = .1 + lit * .95; key.intensity = 1.15 * lit; room.setLight(lit); blob.material.opacity = .25 + .45 * lit;
     car.cylinders.forEach((c, i) => { c.mat.emissiveIntensity = firing ? .7 * Math.max(0, Math.sin(now / 260 - i * 1.05)) ** 4 : 0; });
-    room.render(renderer, scene, camera, car.group, shine, [car.cabin, car.engine, car.boot, blob]);
-    if (!shown) { shown = true; canvas.classList.add('on'); }
-    // if frames are late again and again (not just once), draw slightly fewer pixels
-    if (++count > 8 && gap > 21) took++; if (count === 48) { if (took > 16 && trim > .55) { trim *= .84; size(); } count = took = 0; }
+    room.render(renderer, scene, camera, car.group, shine * up * mirror, [car.cabin, car.engine, car.boot, blob]);
+  }
+  const WHITE = new THREE.Color(0xffffff), RED = new THREE.Color(0xff1a10);
+  // For the opening: draws the car once, finds its edges and highlights, and picks n points along them.
+  function outline(n) {
+    frame(0, 0, false, 1, 0, 0); const w = Math.min(960, Math.round(W)), h = Math.round(w * H / W), c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(canvas, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, L = (i) => d[i * 4] * .5 + d[i * 4 + 1] * .35 + d[i * 4 + 2] * .15;
+    const at = [], sum = []; let total = 0;
+    for (let v = 1; v < h - 1; v++) for (let u = 1; u < w - 1; u++) { const i = v * w + u, edge = Math.abs(L(i + 1) - L(i - 1)) + Math.abs(L(i + w) - L(i - w)); if (edge > 16) { total += Math.min(edge, 90) ** .7; at.push(i, edge); sum.push(total); } }
+    if (sum.length < 200) return null; const out = [];
+    for (let k = 0, j = 0; k < n; k++) { const want = (k + Math.random()) / n * total; while (sum[j] < want && j < sum.length - 1) j++; const i = at[j * 2]; out.push([(i % w + Math.random()) * W / w, (Math.floor(i / w) + Math.random()) * H / h, .35 + .65 * Math.min(1, at[j * 2 + 1] / 90)]); }
+    return out;
   }
   paint(chosen());
   // Get every part ready before showing anything, so nothing stutters the first time it comes into view.
   const all = []; car.group.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; all.push(o); } });
   camera.position.set(7, 1.5, 4); camera.lookAt(0, .5, 0); renderer.shadowMap.needsUpdate = true; await renderer.compileAsync(scene, camera); renderer.render(scene, camera); all.forEach((o) => { o.frustumCulled = true; });
-  dirty = true; requestAnimationFrame(draw);
+  dirty = true; requestAnimationFrame(draw); intro.ready(outline);
   if (new URLSearchParams(location.search).has('debug')) window.debug = { renderer, scene, car, camera, K, paint, jump() { s = where(); dirty = true; }, redraw() { dirty = true; } };
 }

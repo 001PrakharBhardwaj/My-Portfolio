@@ -7,6 +7,7 @@ const clamp = (x) => Math.min(1, Math.max(0, x)), smooth = (a, b, x) => { x = cl
 const COUNT = 9600, FLY = .55, LAND = 1.9, END = 3.7; // seconds after unlocking: the points set off, all have landed, everything is over
 
 let state = root.classList.contains('locked') ? 'waiting' : 'over'; // waiting, asked (unlocked, but the car is still loading), going, over
+let late = 0, heard = false; // with the engine, everything after it waits for it to fire
 let began = 0, outline = null, wave = null, alive = 0; // alive is when the wave starts to move: until the car has loaded it is a thin, still line, because loading makes the page pause
 const wakeWave = () => { alive ||= performance.now(); };
 const since = () => (state === 'going' ? (performance.now() - began) / 1000 : 0);
@@ -14,23 +15,23 @@ const since = () => (state === 'going' ? (performance.now() - began) / 1000 : 0)
 export const intro = {
   get waiting() { return state === 'waiting' || state === 'asked'; },
   get busy() { return state !== 'over'; },
-  light() { return state === 'over' ? 1 : calm ? +(state === 'going') : smooth(LAND - .25, LAND + 1.1, since()); }, // the studio lights
-  glow() { const t = since(); return state !== 'going' || calm ? 0 : smooth(LAND - .3, LAND - .1, t) * (1 - smooth(LAND + .7, END - .1, t)); }, // the headlights
+  light() { return state === 'over' ? 1 : calm ? +(state === 'going') : smooth(LAND - .25, LAND + 1.1, since() - late); }, // the studio lights
+  glow() { const t = since() - late; return state !== 'going' || calm ? 0 : smooth(LAND - .3, LAND - .1, t) * (1 - smooth(LAND + .7, END - .1, t)); }, // the headlights
   ready(find) { outline = find; requestAnimationFrame(() => requestAnimationFrame(wakeWave)); if (state === 'asked') go(); }, // find(n) gives n points on the car as [x, y, brightness], in pixels
   fail() { outline = () => null; if (state === 'asked') go(); },
 };
 
 function unlock(e) {
   if (state !== 'waiting') return;
-  state = 'asked'; wakeWave(); box.classList.add('asked'); if (e?.type === 'click' || e?.type === 'keydown') sound.chirp();
+  state = 'asked'; wakeWave(); box.classList.add('asked'); heard = e?.type === 'click' || e?.type === 'keydown'; if (heard) try { sound.chirp(); } catch { heard = false; } // browsers allow sound only after a click or a key, so scrolling in is silent
   if (outline) go(); else setTimeout(() => { if (state === 'asked') go(); }, 9000);
 }
 function go() {
   let points = null; try { points = calm ? null : outline?.(COUNT); } catch (err) { console.error(err); }
-  wave?.aim(points); state = 'going'; began = performance.now();
-  const land = calm ? 0 : (points ? LAND - .3 : .5) * 1000;
+  wave?.aim(points); state = 'going'; began = performance.now(); if (heard) try { sound.ignite(.34); late = calm ? 0 : 1.2; } catch { heard = false; }
+  const land = calm ? 0 : ((points ? LAND - .3 : .5) + late) * 1000;
   setTimeout(() => { scrollTo({ top: 0, behavior: 'instant' }); root.classList.replace('locked', 'opening'); hold(false); }, land);
-  setTimeout(() => { state = 'over'; root.classList.remove('opening'); box.remove(); wave?.stop(); }, calm ? 60 : END * 1000);
+  setTimeout(() => { state = 'over'; root.classList.remove('opening'); box.remove(); wave?.stop(); }, calm ? 60 : (END + late) * 1000);
 }
 
 /* ---------- while it is locked, the page behind can't be reached, and trying to scroll unlocks it ---------- */
@@ -115,12 +116,12 @@ function createWave(canvas) {
   const start = performance.now(); let last = start, loud = 0;
   function draw(now) {
     frame = calm ? 0 : requestAnimationFrame(draw);
-    const dt = Math.min(.05, Math.max(0, now - last) / 1000), s = since(); last = now; const ease = 1 - Math.exp(-dt * 7);
+    const dt = Math.min(.05, Math.max(0, now - last) / 1000), s = since(), f = s - late; last = now; const ease = 1 - Math.exp(-dt * 7);
     hand.x += (hand.tx - hand.x) * ease; hand.z += (hand.tz - hand.z) * ease; keen += ((button.matches(':hover,:focus-visible') ? .28 : 0) - keen) * ease;
     const flash = (at) => Math.exp(-(((s - at) / .085) ** 2)); // the indicators flash twice; so does the wave
-    loud = state === 'going' ? Math.max(flash(.1), flash(.38)) + .35 * smooth(.45, .7, s) : state === 'asked' ? .45 + .25 * Math.sin(now / 160) : keen;
+    loud = state === 'going' ? Math.max(flash(.1), flash(.38)) + (heard ? sound.level() * 3.4 : .35 * smooth(.45, .7, s)) : state === 'asked' ? .45 + .25 * Math.sin(now / 160) : keen;
     gl.uniform2f(U.size, W, H); gl.uniform1f(U.t, calm ? 3.1 : 3.1 + (now - start) / 1000); gl.uniform1f(U.dpr, dpr); gl.uniform1f(U.loud, loud); gl.uniform1f(U.grow, calm ? 1 : alive ? .06 + .94 * smooth(0, 1300, now - alive) : .06);
-    gl.uniform1f(U.fly, aimed ? Math.max(0, s - FLY) : 0); gl.uniform1f(U.gone, state === 'going' ? (aimed ? smooth(LAND - .1, LAND + .95, s) : smooth(.5, 1.3, s)) : 0); gl.uniform3f(U.hand, hand.x, 0, hand.z);
+    gl.uniform1f(U.fly, aimed ? Math.max(0, f - FLY) : 0); gl.uniform1f(U.gone, state === 'going' ? (aimed ? smooth(LAND - .1, LAND + .95, f) : smooth(.5, 1.3, f)) : 0); gl.uniform3f(U.hand, hand.x, 0, hand.z);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.POINTS, 0, lines * per);
   }
   draw(start); if (calm) addEventListener('resize', () => draw(start));

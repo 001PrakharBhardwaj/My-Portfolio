@@ -181,8 +181,8 @@ async function stage() {
     const shine = Math.max(1 - smooth(.45, .8, s), bump(s, 3.6, 3.95, 4.2, 4.55), smooth(5.45, 5.8, s));
     const dark = bump(s, 3.55, 3.95, 4.1, 4.5), lit = (1 - dark * .86) * up, inside = bump(s, 2.6, 2.9, 3.1, 3.4);
     car.lights(dark > .25); car.setGlare(dark);
-    if (glow) { car.lights(true); car.setGlare(glow * 1.47 - .47); car.M.head.color.set(0x55585f).lerp(WHITE, glow); car.M.tail.color.set(0x5a0a06).lerp(RED, glow); } // fades all the way out, so the lamps don't snap off
-    car.tint(inside > .2 ? .2 : .55);
+    if (glow) { car.lights(true); car.setGlare(glow * 1.47 - .47); car.M.head.color.set(0x55585f).lerp(WHITE, glow); car.M.tail.color.set(0x7a0d08).lerp(RED, glow); } // fades all the way out, so the lamps don't snap off
+    car.tint(inside > .2 ? .2 : .74);
     scene.environmentIntensity = .1 + lit * .95; key.intensity = 1.15 * lit; room.setLight(lit); blob.material.opacity = .25 + .45 * lit;
     car.cylinders.forEach((c, i) => { c.mat.emissiveIntensity = firing ? .7 * Math.max(0, Math.sin(now / 260 - i * 1.05)) ** 4 : 0; });
     room.render(renderer, scene, camera, car.group, shine * up * mirror, [car.cabin, car.engine, car.boot, blob]);

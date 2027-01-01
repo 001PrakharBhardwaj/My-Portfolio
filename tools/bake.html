@@ -2,7 +2,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <pre id="log">Building the car</pre>
 <script type="module">
-// Turns the car into plain triangles: cuts every panel along its outline, joins pieces that share a material and move together, and packs the result.
+// Turns the car into plain triangles: joins pieces that share a material and move together, and packs the result.
 import * as THREE from 'three';
 import { createCar } from './car-source.js';
 const log = (m) => { document.querySelector('#log').textContent += '\n' + m; };
@@ -18,44 +18,28 @@ const round = (a, k = 1e5) => a.map((x) => Math.round(x * k) / k);
 const tree = [...nodes].map(([o, name]) => { if (name === 'car') return { name }; const up = rootOf(o.parent), m = up.matrixWorld.clone().invert().multiply(o.matrixWorld), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); m.decompose(p, q, s); return { name, parent: nodes.get(up), p: round(p.toArray()), q: round(q.toArray()) }; });
 
 /* ---------- materials ---------- */
-const names = new Map(Object.entries(car.M).map(([k, m]) => [m, k])); car.paints.forEach((m) => { if (!m.userData.mask) names.set(m, 'paint'); }); car.cylinders.forEach((c, i) => names.set(c.mat, 'cyl' + i));
+const names = new Map(Object.entries(car.M).map(([k, m]) => [m, k])); car.cylinders.forEach((c, i) => names.set(c.mat, 'cyl' + i));
 const mats = {}, auto = new Map();
 const describe = (m) => {
   const o = { type: m.type, color: m.color.getHex(), side: m.side }; for (const k of ['metalness', 'roughness', 'clearcoat', 'clearcoatRoughness', 'envMapIntensity', 'opacity', 'emissiveIntensity']) if (m[k] !== undefined && m[k] !== { envMapIntensity: 1, opacity: 1, emissiveIntensity: 1 }[k]) o[k] = m[k];
   if (m.emissive && m.emissive.getHex()) o.emissive = m.emissive.getHex(); if (m.transparent) o.transparent = true; if (!m.depthWrite) o.depthWrite = false; if (!m.toneMapped) o.toneMapped = false; return o;
 };
-const nameOf = (m) => {
-  const base = m.userData.base || m; let n = m.name || names.get(base); if (m.map === car.touch.t) n = 'touch'; if (m.map === car.cluster.t) n = 'cluster';
+const nameOf = (m, skin) => { // skin: bodywork, which is dark on the inside
+  let n = m.name || names.get(m); if (m.map === car.touch.t) n = 'touch'; if (m.map === car.cluster.t) n = 'cluster';
   if (!n) { const k = JSON.stringify(describe(m)); if (!auto.has(k)) auto.set(k, 'x' + auto.size); n = auto.get(k); }
-  if (m.userData.mask) n = 'skin-' + n; mats[n] ??= { ...describe(base), ...(m.userData.mask ? { skin: 1 } : {}), ...(m.userData.deep ? { deep: 1 } : {}) }; return n;
+  if (skin) n = 'skin-' + n; mats[n] ??= { ...describe(m), ...(skin ? { skin: 1 } : {}), ...(n === 'skin-paint' ? { deep: 1 } : {}) }; return n;
 };
 
 /* ---------- triangles ---------- */
-const parts = new Map(), O = { x: 0, y: 0, z: 0 };
-const mid = (a, b, t = .5) => a.map((x, i) => x + (b[i] - x) * t);
-function clip(tri, mask, depth) { // cut one triangle along the mask; it is only split where the outline really passes through
-  const d = tri.map((v) => { O.x = v[0]; O.y = v[1]; O.z = Math.abs(v[2]); return mask.js(O); });
-  const edge = Math.max(...[0, 1, 2].map((i) => { const a = tri[i], b = tri[(i + 1) % 3]; return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }));
-  const lo = Math.min(...d), hi = Math.max(...d);
-  if (lo > edge * .6) return []; if (hi < -edge * .6) return [tri];
-  if (depth && edge > .008) {
-    const [a, b, c] = tri, ab = mid(a, b), bc = mid(b, c), ca = mid(c, a), four = [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]], bits = four.map((t) => clip(t, mask, depth - 1));
-    return bits.every((x, i) => x.length === 1 && x[0] === four[i]) ? [tri] : bits.flat(); // untouched after all: keep the one big triangle
-  }
-  if (hi <= 0) return [tri]; if (lo >= 0) return [];
-  const poly = []; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if (d[i] <= 0) poly.push(tri[i]); if ((d[i] < 0) !== (d[j] < 0) && d[i] !== d[j]) poly.push(mid(tri[i], tri[j], d[i] / (d[i] - d[j]))); }
-  const out = []; for (let i = 1; i + 1 < poly.length; i++) out.push([poly[0], poly[i], poly[i + 1]]); return out;
-}
-const whole = (tris, mask) => tris.flatMap((t) => clip(t, mask, 2));
+const parts = new Map();
 const flares = []; let before = 0;
 car.group.traverse((o) => {
   if (o.isSprite) { flares.push({ kind: o.material === car.glare.head ? 'head' : 'tail', p: round(o.position.toArray()), k: o.scale.x }); return; }
   if (!o.isMesh) return;
-  const root = rootOf(o), mat = nameOf(o.material), key = [nodes.get(root), mat, +o.castShadow].join('|'), m = root.matrixWorld.clone().invert().multiply(o.matrixWorld), nm = new THREE.Matrix3().getNormalMatrix(m);
+  const root = rootOf(o), mat = nameOf(o.material, o.userData.skin), key = [nodes.get(root), mat, +o.castShadow].join('|'), m = root.matrixWorld.clone().invert().multiply(o.matrixWorld), nm = new THREE.Matrix3().getNormalMatrix(m);
   const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, UV = o.material.map ? g.attributes.uv : null, I = g.index ? g.index.array : Array.from({ length: P.count }, (_, i) => i), v = new THREE.Vector3(), n = new THREE.Vector3();
   const vert = (i) => { const a = [P.getX(i), P.getY(i), P.getZ(i), N.getX(i), N.getY(i), N.getZ(i)]; if (UV) a.push(UV.getX(i), UV.getY(i)); return a; };
   let tris = []; for (let i = 0; i < I.length; i += 3) tris.push([vert(I[i]), vert(I[i + 1]), vert(I[i + 2])]); before += tris.length;
-  if (o.material.userData.mask) tris = whole(tris, o.material.userData.mask);
   if (!parts.has(key)) parts.set(key, { root: nodes.get(root), mat, cast: +o.castShadow, uv: UV ? 1 : 0, seen: new Map(), v: [], i: [] }); const part = parts.get(key);
   for (const t of tris) { const ids = t.map((a) => { v.set(a[0], a[1], a[2]).applyMatrix4(m); n.set(a[3], a[4], a[5]).applyMatrix3(nm).normalize(); const q = [...v.toArray().map((x) => Math.round(x / 3 * 24000)), ...oct(n), ...(UV ? [Math.round(a[6] * 32767), Math.round(a[7] * 32767)] : [])], k = q.join(); let id = part.seen.get(k); if (id === undefined) { id = part.v.length; part.seen.set(k, id); part.v.push(q); } return id; }); if (ids[0] !== ids[1] && ids[1] !== ids[2] && ids[0] !== ids[2]) part.i.push(...ids); }
 });

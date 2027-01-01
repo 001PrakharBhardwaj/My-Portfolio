@@ -35,21 +35,25 @@ export async function createCar() {
     touch: touch.t, cluster: cluster.t,
     plate: picture(512, 116, (x) => { x.fillStyle = '#f6f4ef'; x.fillRect(0, 0, 512, 116); x.strokeStyle = '#17120f'; x.lineWidth = 6; x.strokeRect(7, 7, 498, 102); x.fillStyle = '#17120f'; x.font = '800 78px "Mona Sans", Arial, sans-serif'; x.textAlign = 'center'; x.fillText('PRAKHAR', 256, 86, 460); }).t,
     paper: picture(300, 420, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 300, 420); c.fillStyle = '#222'; c.font = '700 24px "Mona Sans", sans-serif'; c.fillText('PRAKHAR BHARDWAJ', 26, 50); c.fillStyle = '#999'; for (let i = 0; i < 17; i++) c.fillRect(26, 78 + i * 18, i % 5 ? 248 - (i * 37) % 70 : 110, i % 5 ? 6 : 10); }).t,
-    disc: picture(256, 256, (x) => { x.globalAlpha = 1; x.fillStyle = '#8b8b90'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#5c5c61'; for (let r = 60; r < 128; r += 4) { x.globalAlpha = .25; x.beginPath(); x.arc(128, 128, r, 0, 7); x.arc(128, 128, r - 1.5, 0, 7, true); x.fill('evenodd'); } x.globalAlpha = 1; x.fillStyle = '#141416'; for (let i = 0; i < 36; i++) for (const [r, o] of [[78, 0], [96, .06], [113, .12]]) { x.beginPath(); x.arc(128 + Math.cos(i * .1745 + o) * r, 128 + Math.sin(i * .1745 + o) * r, 2.6, 0, 7); x.fill(); } x.beginPath(); x.arc(128, 128, 50, 0, 7); x.fill(); }).t,
+    mesh: (() => { const { t } = picture(128, 111, (x, w, h) => { x.fillStyle = '#020203'; x.fillRect(0, 0, w, h); x.strokeStyle = '#4b4e54'; x.lineWidth = 7; for (const [a, b] of [[32, 0], [96, 55.5], [32, 111], [96, -55.5], [96, 166.5], [-32, 55.5], [160, 0], [160, 111]]) { x.beginPath(); for (let i = 0; i < 7; i++) x.lineTo(a + 37 * Math.cos(i * Math.PI / 3), b + 32 * Math.sin(i * Math.PI / 3)); x.stroke(); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.anisotropy = 8; return t; })(),
+    disc: picture(512, 512, (x) => { const ring = (r, q, c) => { x.fillStyle = c; x.beginPath(); x.arc(256, 256, r, 0, 7); x.arc(256, 256, q, 0, 7, true); x.fill('evenodd'); }; ring(256, 0, '#4a4b4f'); for (let r = 150; r < 250; r += 3) ring(r + 1.2, r, r % 2 ? '#5b5c61' : '#414246'); ring(256, 249, '#26272a'); ring(146, 138, '#0c0c0d'); ring(138, 0, '#1b1b1e'); ring(112, 60, '#242428'); x.fillStyle = '#0b0b0c'; for (let i = 0; i < 48; i++) for (const [r, o] of [[172, 0], [200, .05], [228, .1]]) { x.beginPath(); x.arc(256 + Math.cos(i * .1309 + o) * r, 256 + Math.sin(i * .1309 + o) * r, 3, 0, 7); x.fill(); } for (let i = 0; i < 10; i++) { x.beginPath(); x.arc(256 + Math.cos(i * .6283) * 126, 256 + Math.sin(i * .6283) * 126, 5, 0, 7); x.fillStyle = '#6a6b70'; x.fill(); } }).t,
   };
 
   /* ---------- materials ---------- */
   const M = {};
   for (const [name, { type, skin, deep, ...o }] of Object.entries(mats)) {
-    const m = M[name] = new THREE[type](o); if (maps[name]) m.map = maps[name];
+    const m = M[name] = new THREE[type](o); { const map = maps[name.replace('skin-', '')]; if (map) m.map = map; }
     if (type === 'MeshBasicMaterial') continue;
     // The graphics card prepares a program for every different kind of material, which is slow. These are all one kind, told apart by a few numbers:
-    // back darkens the inside of body panels (or hides it, below zero), deep darkens paint as it turns away, like many thin coats, and thin is for glass.
-    const inside = m.side !== THREE.DoubleSide ? -1 : skin ? .06 : 1, thin = m.userData.thin = { value: 1 }; m.side = THREE.DoubleSide; m.forceSinglePass = true;
+    // back darkens the inside of body panels (or hides it, below zero), deep darkens paint as it turns away, like many thin coats, and thin calms the reflections in the windows.
+    const inside = m.side !== THREE.DoubleSide ? -1 : skin ? .06 : 1, thin = { value: name === 'skin-glass' ? .32 : 1 }; m.side = THREE.DoubleSide; m.forceSinglePass = true;
+    if (m.transparent) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; } // clear glass still reflects at full strength
+    const clear = { value: m.transparent ? 1 : 0 };
     m.onBeforeCompile = (sh) => {
+      sh.uniforms.clear = clear;
       sh.uniforms.back = { value: inside }; sh.uniforms.thin = thin; sh.uniforms.deep = { value: deep ? 1 : 0 };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp=(modelMatrix*vec4(position,1.)).y;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp;uniform float back,deep,thin;').replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\nif(!gl_FrontFacing){if(back<0.)discard;diffuseColor.rgb*=back;}').replace('#include <opaque_fragment>', 'outgoingLight*=thin;\n#include <opaque_fragment>')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vUp;uniform float back,deep,thin,clear;').replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\nif(!gl_FrontFacing){if(back<0.)discard;diffuseColor.rgb*=back;}').replace('#include <opaque_fragment>', 'outgoingLight-=totalDiffuse*(1.-diffuseColor.a)*clear;outgoingLight*=thin;\n#include <opaque_fragment>')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{float nv=abs(dot(normal,normalize(vViewPosition)));diffuseColor.rgb*=mix(1.,mix(.5,1.,smoothstep(.0,.6,nv))*mix(.45,1.,smoothstep(.14,.5,vUp)),deep);}');
     };
     m.customProgramCacheKey = () => 'car';
@@ -86,6 +90,6 @@ export async function createCar() {
     setPaint(hex, accent, flip) { paints.forEach((m) => { m.color.set(hex); m.metalness = flip ? .85 : .58; m.roughness = flip ? .3 : .33; if (!!m.iridescence !== !!flip) m.needsUpdate = true; m.iridescence = flip ? 1 : 0; m.iridescenceIOR = 2; m.iridescenceThicknessRange = [180, 520]; }); M.accent.color.set(accent); M.insert.color.set(accent); M.glow.color.set(accent); cylinders.forEach((c) => c.mat.color.set(accent)); },
     setGlare(k) { glare.head.opacity = lit * (.32 + .68 * k); glare.tail.opacity = lit * (.30 + .55 * k); },
     tint(o) { tints.forEach((m) => { m.opacity = o; }); },
-    lights(on) { lit = +on; this.setGlare(0); M.head.color.set(on ? 0xffffff : 0x55585f); M.tail.color.set(on ? 0xff1a10 : 0x5a0a06); },
+    lights(on) { lit = +on; this.setGlare(0); M.head.color.set(on ? 0xffffff : 0x55585f); M.tail.color.set(on ? 0xff1a10 : 0x7a0d08); },
   };
 }

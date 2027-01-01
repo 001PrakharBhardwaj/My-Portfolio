@@ -13,9 +13,9 @@ export function studioEnv(renderer, colour) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power * .985, power * .96), side: THREE.DoubleSide }));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
   };
-  soft(14, 3.6, 9, 0, 9.5, 1.6); // overhead
-  soft(15, .55, 11, 0, 4.4, 10); soft(15, .55, 11, 0, 4.4, -10); // long tubes either side
-  soft(1.1, 6, 6, 12, 3.4, 4.5); soft(1.1, 6, 6, 12, 3.4, -4.5); soft(1.1, 6, 5, -12, 3.6, 4); soft(1.1, 6, 5, -12, 3.6, -4);
+  soft(13, 2.2, 5, 0, 9.5, 2.2); soft(13, .5, 9, 0, 9.5, -2.6); // overhead: one wide, one narrow
+  soft(17, .7, 12, 0, 4.6, 10); soft(17, .7, 12, 0, 4.6, -10); // long tubes either side
+  soft(1.3, 5, 6, 12, 3.4, 5); soft(1.3, 5, 6, 12, 3.4, -5); soft(1.3, 5, 5, -12, 3.6, 4.5); soft(1.3, 5, 5, -12, 3.6, -4.5);
   return bake(renderer, s, .008);
 }
 

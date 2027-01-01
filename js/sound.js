@@ -1,5 +1,5 @@
 // Every sound is generated here; there are no audio files.
-let ac, master, eng, squeal, meter, on = true;
+let ac, master, eng, squeal, on = true;
 function init() {
   if (ac) return;
   ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -17,35 +17,65 @@ function noise(t, len, freq, vol) {
   const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
   s.buffer = b; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(master); s.start(t);
 }
-// An engine starting: the starter motor turns it over, it catches, revs once, settles and fades away. Returns the last part of the chain.
-export function ignition(ac, out, t) {
-  const CATCH = .62, END = 4.3, bus = ac.createGain(), squash = ac.createDynamicsCompressor(); bus.connect(squash); squash.connect(out);
-  squash.threshold.value = -16; squash.ratio.value = 5; squash.attack.value = .004; squash.release.value = .16;
-  const hiss = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const air = (type, freq, q) => { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = hiss; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(bus); s.start(t); s.stop(t + END); return { f, g }; };
-  // the starter: a whine, and a thump for each cylinder it pushes past
-  const whine = ac.createOscillator(), wg = ac.createGain(); whine.type = 'triangle'; whine.connect(wg); wg.connect(bus); wg.gain.value = 0; whine.start(t); whine.stop(t + CATCH + .2);
-  const thump = air('lowpass', 420, 1);
-  for (let i = 0; i < 5; i++) { const at = t + .03 + i * .118; whine.frequency.setValueAtTime(250, at); whine.frequency.linearRampToValueAtTime(330 + i * 8, at + .1); wg.gain.setValueAtTime(.17, at); wg.gain.linearRampToValueAtTime(.08, at + .1); thump.g.gain.setValueAtTime(0, at); thump.g.gain.linearRampToValueAtTime(2.4, at + .012); thump.g.gain.exponentialRampToValueAtTime(.05, at + .1); }
-  wg.gain.setTargetAtTime(0, t + CATCH, .03); thump.g.gain.setTargetAtTime(0, t + CATCH, .03);
-  // the engine: pitch is how fast the cylinders fire
-  const pitch = (p, k) => { p.setValueAtTime(48 * k, t + CATCH); p.exponentialRampToValueAtTime(228 * k, t + CATCH + .34); p.setTargetAtTime(66 * k, t + CATCH + .46, .30); };
-  const drive = ac.createWaveShaper(), low = ac.createBiquadFilter(), body = ac.createBiquadFilter(), eg = ac.createGain(); const curve = new Float32Array(1025); for (let i = 0; i < 1025; i++) curve[i] = Math.tanh((i / 512 - 1) * 2.6); drive.curve = curve; drive.oversample = '2x';
-  low.type = 'lowpass'; low.Q.value = 1.2; body.type = 'peaking'; body.frequency.value = 145; body.gain.value = 7; body.Q.value = .9; eg.gain.value = 0; drive.connect(low); low.connect(body); body.connect(eg); eg.connect(bus);
-  low.frequency.setValueAtTime(500, t + CATCH); low.frequency.exponentialRampToValueAtTime(3000, t + CATCH + .32); low.frequency.setTargetAtTime(430, t + CATCH + .46, .28);
-  for (const [k, type, v] of [[1, 'sawtooth', .42], [.5, 'sawtooth', .34], [.25, 'square', .12], [1.508, 'sawtooth', .16], [2.006, 'triangle', .12]]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; g.gain.value = v; pitch(o.frequency, k); o.connect(g); g.connect(drive); o.start(t + CATCH); o.stop(t + END); }
-  // no engine idles perfectly evenly
-  const uneven = ac.createOscillator(), ug = ac.createGain(); uneven.frequency.value = 11; ug.gain.value = .05; uneven.connect(ug); ug.connect(eg.gain); uneven.start(t + CATCH + .9); uneven.stop(t + 3.2);
-  eg.gain.setValueAtTime(0, t + CATCH); eg.gain.linearRampToValueAtTime(.62, t + CATCH + .05); eg.gain.setTargetAtTime(.34, t + CATCH + .5, .3); eg.gain.setTargetAtTime(0, t + 2.5, .42);
-  const breath = air('bandpass', 900, .7); breath.g.gain.setValueAtTime(0, t + CATCH); breath.g.gain.linearRampToValueAtTime(.30, t + CATCH + .2); breath.g.gain.setTargetAtTime(.03, t + CATCH + .4, .2); breath.g.gain.setTargetAtTime(0, t + 2.4, .3);
-  return squash;
+/* ---------- the engine ----------
+   Built the way a real one makes its noise: one thump of exhaust for every cylinder that fires, none of them quite alike, sent down a pipe.
+   The unevenness is what makes it burble. Speed is how many cylinders fire each second: 40 is a slow idle, 120 is a good rev. */
+const BEAT = 60, IDLE = 40;
+let thumps; // eight cylinders, six turns, in a loop
+function record(ac) {
+  const R = ac.sampleRate, gap = R / BEAT, n = Math.round(gap * 48), b = ac.createBuffer(1, n, R), d = b.getChannelData(0), rnd = () => Math.random() * 2 - 1;
+  const LOUD = [1, .52, .82, .6, .94, .48, .86, .66], LATE = [0, .10, -.05, .07, .02, .12, -.04, .05];
+  for (let c = 0; c < 48; c++) {
+    const a = LOUD[c % 8] * (1 + .10 * rnd()), at = Math.round((c + LATE[c % 8] + .015 * rnd()) * gap);
+    for (let i = 0, hiss = 0; i < gap * 4; i++) { const t = i / R; hiss += (rnd() - hiss) * .35; d[(at + i + n) % n] += a * (Math.exp(-t / .0021) * (1 - Math.exp(-t / .0003)) - .32 * Math.exp(-t / .0062) + .30 * Math.exp(-t / .012) * Math.sin(6.2832 * 92 * t) + .34 * Math.exp(-t / .005) * Math.sin(6.2832 * 265 * t) + .55 * Math.exp(-t / .006) * hiss); }
+  }
+  let mean = 0, top = 0; for (const x of d) mean += x / n; for (let i = 0; i < n; i++) { d[i] -= mean; top = Math.max(top, Math.abs(d[i])); } for (let i = 0; i < n; i++) d[i] /= top; return b;
 }
+export function createEngine(ac, out) {
+  const src = ac.createBufferSource(), push = ac.createGain(), bite = ac.createWaveShaper(), low = ac.createBiquadFilter(), vol = ac.createGain(), squash = ac.createDynamicsCompressor(), curve = new Float32Array(1025);
+  for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 2.6 + .3) - Math.tanh(.3); } bite.curve = curve; bite.oversample = '2x';
+  src.buffer = thumps?.sampleRate === ac.sampleRate ? thumps : (thumps = record(ac)); src.loop = true; src.playbackRate.value = IDLE / BEAT; push.gain.value = .5; vol.gain.value = 0; low.type = 'lowpass'; low.Q.value = .6; low.frequency.value = 800;
+  // the pipe: a deep boom, and a warm note above it that small speakers can still play
+  const pipe = [['highpass', 36, .7, 0], ['peaking', 85, 1, 3], ['peaking', 175, 1, 4], ['peaking', 380, .9, 4]].map(([type, hz, q, db]) => { const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = q; f.gain.value = db; return f; });
+  squash.threshold.value = -14; squash.ratio.value = 4; squash.attack.value = .006; squash.release.value = .14;
+  const level = ac.createGain(); level.gain.value = .85; [src, push, bite, ...pipe, low, vol, squash, level, out].reduce((a, b) => (a.connect(b), b)); src.start();
+  const meter = ac.createAnalyser(), data = new Float32Array(1024); meter.fftSize = 1024; squash.connect(meter);
+  const e = {
+    warm: false, // has it been started?
+    // hz: how fast it turns. gas: how hard it is working, 0 to 1. loud: 0 to 1. slow: how long it takes to get there
+    set(hz, gas, loud, t = ac.currentTime, slow = .12) { src.playbackRate.setTargetAtTime(hz / BEAT, t, slow); push.gain.setTargetAtTime(.5 + gas * .9, t, slow); low.frequency.setTargetAtTime(760 + gas * 1500 + hz * 2, t, slow); vol.gain.setTargetAtTime(loud, t, slow * .8); },
+    clear(t = ac.currentTime) { for (const p of [src.playbackRate, push.gain, low.frequency, vol.gain]) p.cancelScheduledValues(t); },
+    // The starter motor turns it over and it catches. Returns the moment it does.
+    crank(t, turns = 6) {
+      const gap = .125, end = t + turns * gap, bus = ac.createGain(), dull = ac.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = 1700; bus.gain.value = 1.8; bus.connect(dull); dull.connect(squash);
+      const gear = ac.createOscillator(), gg = ac.createGain(); gear.type = 'sawtooth'; gear.connect(gg); gg.connect(bus); gg.gain.setValueAtTime(0, t); gear.start(t); gear.stop(end + .25);
+      const body = ac.createBufferSource(), bg = ac.createGain(); body.buffer = src.buffer; body.loop = true; body.playbackRate.value = .55; body.connect(bg); bg.connect(bus); bg.gain.setValueAtTime(0, t); body.start(t); body.stop(end + .25);
+      for (let i = 0; i < turns; i++) { const at = t + i * gap; gear.frequency.setValueAtTime(118 + i * 4, at); gear.frequency.linearRampToValueAtTime(168 + i * 5, at + gap * .9); gg.gain.setTargetAtTime(.34, at, .006); gg.gain.setTargetAtTime(.13, at + .045, .02); bg.gain.setTargetAtTime(1.5, at, .006); bg.gain.setTargetAtTime(.15, at + .05, .02); } // it slows as it pushes past each cylinder
+      for (const g of [gg, bg]) g.gain.setTargetAtTime(0, end, .03);
+      src.playbackRate.setValueAtTime(26 / BEAT, end - .03); e.warm = true; return end - .03;
+    },
+    level() { meter.getFloatTimeDomainData(data); let s = 0; for (const x of data) s += x * x; return Math.sqrt(s / 1024); }, // how loud it is right now
+    stop(t = ac.currentTime) { e.clear(t); vol.gain.setTargetAtTime(0, t, .15); src.stop(t + 1); },
+  };
+  return e;
+}
+// Unlocking: start it if it isn't running, one deep rev, then it settles and fades away.
+export function ignition(e, t) {
+  e.clear(t); const cold = !e.warm, go = cold ? e.crank(t) : t;
+  e.set(112, 1, 1, go, .10); e.set(78, .45, .8, go + .55, .16); e.set(IDLE, .1, .62, go + .95, .26); e.set(IDLE - 3, 0, 0, go + 2.2, .55); return go - t;
+}
+const engine = () => { init(); return (eng ??= createEngine(ac, master)); };
 export const sound = {
-  ignite(wait = 0) { init(); meter = ac.createAnalyser(); meter.fftSize = 1024; meter.data = new Float32Array(1024); ignition(ac, master, ac.currentTime + wait).connect(meter); },
-  level() { if (!meter) return 0; meter.getFloatTimeDomainData(meter.data); let s = 0; for (const x of meter.data) s += x * x; return Math.sqrt(s / 1024); }, // how loud that engine is right now
+  // Browsers only allow sound after a click or a key. This says whether it is allowed yet, and waits for the speakers to wake up.
+  get awake() { return ac?.state === 'running'; },
+  async wake() { init(); if (ac.state !== 'running') await Promise.race([ac.resume(), new Promise((r) => setTimeout(r, 1500))]); return ac.state === 'running'; },
+  ignite() { return ignition(engine(), ac.currentTime + .04); }, // returns how long the starter motor takes
+  // The wave under the pointer: near is 0 to 1, gas is how briskly it is being moved.
+  hover(near, gas) { const e = engine(), t = ac.currentTime; if (!e.warm) { if (near < .5) return; const go = e.crank(t + .04, 5); e.set(84, .7, .8, go, .09); e.set(IDLE, .1, .8, go + .4, .22); e.free = go + .9; return; } if (t < (e.free || 0)) return; e.set(IDLE + 4 * near + gas * 62, .1 + gas * .8, near * (.8 + gas * .2), t, near < .1 ? .35 : .16); },
+  level() { return eng ? eng.level() : 0; },
   get on() { return on; },
   toggle() { on = !on; if (ac) master.gain.setTargetAtTime(on ? .5 : 0, ac.currentTime, .05); return on; },
-  chirp() { init(); const t = ac.currentTime; tone(2100, t, .07); tone(2500, t + .13, .09); },
+  latch() { init(); const t = ac.currentTime + .02; for (const d of [0, .28]) { noise(t + d, .16, 210, 1.3); noise(t + d, .03, 2200, .16); } }, // the door locks
   thunk() { init(); noise(ac.currentTime, .22, 260, 1.1); },
   whirr() { init(); noise(ac.currentTime, .5, 900, .14); },
   click() { init(); noise(ac.currentTime, .05, 3000, .3); },
@@ -58,27 +88,10 @@ export const sound = {
     if (!squeal) { const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 7; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(master); s.start(); squeal = { f, g }; }
     squeal.g.gain.setTargetAtTime(k * .75, ac.currentTime, .05); squeal.f.frequency.setTargetAtTime(900 + k * 500, ac.currentTime, .08);
   },
-  start() {
-    init();
-    if (eng) return;
-    const t = ac.currentTime;
-    for (let i = 0; i < 5; i++) noise(t + i * .11, .09, 500, .5);
-    const f = ac.createBiquadFilter(), g = ac.createGain();
-    f.type = 'lowpass'; f.Q.value = 3; g.gain.value = 0; f.connect(g); g.connect(master);
-    const os = [[1, 'sawtooth', .5], [1.503, 'sawtooth', .28], [.5, 'square', .4], [2.01, 'triangle', .2]].map(([k, type, v]) => {
-      const o = ac.createOscillator(), a = ac.createGain(); o.type = type; a.gain.value = v; o.frequency.value = 40 * k; o.connect(a); a.connect(f); o.start(); return [o, k];
-    });
-    eng = { f, g, os };
-    g.gain.setTargetAtTime(.3, t + .5, .06); f.frequency.setValueAtTime(1500, t + .5); f.frequency.setTargetAtTime(350, t + .8, .25);
-    os.forEach(([o, k]) => { o.frequency.setValueAtTime(150 * k, t + .55); o.frequency.setTargetAtTime(44 * k, t + .85, .3); });
-    eng.free = t + 1.9;
-  },
+  start() { if (eng) return; const e = engine(), go = e.crank(ac.currentTime + .04); e.set(96, .9, .85, go, .09); e.set(IDLE, .1, .5, go + .45, .25); e.free = go + 1.1; },
   rev(rpm, load, tunnel) { // rpm 0..1
     if (!eng || ac.currentTime < eng.free) return;
-    const t = ac.currentTime, hz = 42 + rpm * 165;
-    eng.os.forEach(([o, k]) => o.frequency.setTargetAtTime(hz * k, t, .06));
-    eng.f.frequency.setTargetAtTime(260 + rpm * 1100 + load * 700, t, .08);
-    eng.g.gain.setTargetAtTime((.1 + rpm * .08 + load * .09) * (tunnel ? 1.8 : 1), t, .1);
+    eng.set(IDLE + rpm * 118, .1 + rpm * .35 + load * .5, (.27 + rpm * .14 + load * .17) * (tunnel ? 1.35 : 1), ac.currentTime, .07);
   },
-  stop() { this.slide(0); if (!eng) return; const e = eng, t = ac.currentTime; eng = null; e.g.gain.cancelScheduledValues(t); e.g.gain.setTargetAtTime(0, t, .15); e.os.forEach(([o]) => o.stop(t + 1)); },
+  stop() { this.slide(0); eng?.stop(); eng = null; },
 };

@@ -34,7 +34,7 @@ Plain HTML, CSS and JavaScript with [Three.js](https://threejs.org), and no buil
 | File | What it does |
 | --- | --- |
 | `index.html`, `style.css` | The studio page and all the text |
-| `js/intro.js` | The opening: a wave of light that turns into the car when you unlock it |
+| `js/intro.js` | The opening: a wave of light that turns into the car when you unlock it. Click it to start the engine, then move along it to rev |
 | `js/main.js` | Moves the camera around the car as you scroll |
 | `js/demos.js` | The small AI Proctoring demo |
 | `js/studio.js` | The showroom |

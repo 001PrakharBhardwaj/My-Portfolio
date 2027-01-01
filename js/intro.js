@@ -6,6 +6,7 @@ const root = document.documentElement, box = document.querySelector('#intro'), c
 const clamp = (x) => Math.min(1, Math.max(0, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const COUNT = 9600, FLY = .55, LAND = 1.9, END = 3.7; // seconds after unlocking: the points set off, all have landed, everything is over
 
+let audio = false; // still waiting for the speakers
 let state = root.classList.contains('locked') ? 'waiting' : 'over'; // waiting, asked (unlocked, but the car is still loading), going, over
 let late = 0, heard = false; // with the engine, everything after it waits for it to fire
 let began = 0, outline = null, wave = null, alive = 0; // alive is when the wave starts to move: until the car has loaded it is a thin, still line, because loading makes the page pause
@@ -17,21 +18,23 @@ export const intro = {
   get busy() { return state !== 'over'; },
   light() { return state === 'over' ? 1 : calm ? +(state === 'going') : smooth(LAND - .25, LAND + 1.1, since() - late); }, // the studio lights
   glow() { const t = since() - late; return state !== 'going' || calm ? 0 : smooth(LAND - .3, LAND - .1, t) * (1 - smooth(LAND + .7, END - .1, t)); }, // the headlights
-  ready(find) { outline = find; requestAnimationFrame(() => requestAnimationFrame(wakeWave)); if (state === 'asked') go(); }, // find(n) gives n points on the car as [x, y, brightness], in pixels
+  ready(find) { outline = find; requestAnimationFrame(() => requestAnimationFrame(wakeWave)); if (state === 'asked' && !audio) go(); }, // find(n) gives n points on the car as [x, y, brightness], in pixels
   fail() { outline = () => null; if (state === 'asked') go(); },
 };
 
 function unlock(e) {
   if (state !== 'waiting') return;
-  state = 'asked'; wakeWave(); box.classList.add('asked'); heard = e?.type === 'click' || e?.type === 'keydown'; if (heard) try { sound.chirp(); } catch { heard = false; } // browsers allow sound only after a click or a key, so scrolling in is silent
-  if (outline) go(); else setTimeout(() => { if (state === 'asked') go(); }, 9000);
+  state = 'asked'; wakeWave(); box.classList.add('asked');
+  if (e?.type === 'click' || e?.type === 'keydown' || wave?.playing) { audio = true; const on = (ok) => { audio = false; heard = ok; if (ok) try { if (!wave?.playing) sound.latch(); } catch { heard = false; } if (outline && state === 'asked') go(); }; sound.wake().then(on, () => on(false)); } // browsers allow sound only after a click or a key, so scrolling straight in is silent
+  else if (outline) go();
+  if (!outline) setTimeout(() => { if (state === 'asked') go(); }, 9000);
 }
 function go() {
   let points = null; try { points = calm ? null : outline?.(COUNT); } catch (err) { console.error(err); }
-  wave?.aim(points); state = 'going'; began = performance.now(); if (heard) try { sound.ignite(.34); late = calm ? 0 : 1.2; } catch { heard = false; }
+  wave?.aim(points); state = 'going'; began = performance.now(); if (heard) try { late = sound.ignite() + .55; if (calm) late = 0; } catch { heard = false; }
   const land = calm ? 0 : ((points ? LAND - .3 : .5) + late) * 1000;
   setTimeout(() => { scrollTo({ top: 0, behavior: 'instant' }); root.classList.replace('locked', 'opening'); hold(false); }, land);
-  setTimeout(() => { state = 'over'; root.classList.remove('opening'); box.remove(); wave?.stop(); }, calm ? 60 : (END + late) * 1000);
+  setTimeout(() => { state = 'over'; root.classList.remove('opening'); box.remove(); wave?.stop(); sound.stop(); }, calm ? 60 : (END + late) * 1000);
 }
 
 /* ---------- while it is locked, the page behind can't be reached, and trying to scroll unlocks it ---------- */
@@ -49,7 +52,7 @@ function hold(on) {
 
 if (state === 'waiting') {
   history.scrollRestoration = 'manual'; addEventListener('pagehide', () => { history.scrollRestoration = 'auto'; });
-  hold(true); box.querySelector('button').onclick = unlock;
+  hold(true); box.querySelector('button').onclick = (e) => { e.stopPropagation(); unlock(e); };
   try { wave = createWave(box.querySelector('canvas')); } catch (err) { console.error(err); } // without it, the button still opens the studio
   setTimeout(wakeWave, 3500); // on a slow connection, don't wait
 } else box.remove();
@@ -110,6 +113,15 @@ function createWave(canvas) {
 
   // the wave rises towards the pointer, and to the button when it is about to be pressed
   const hand = { x: .5, z: 0, tx: .5, tz: 0 }; let keen = 0; const button = box.querySelector('button');
+  // and the engine with it: it idles while the pointer is on the wave, and moving along the wave revs it
+  const hint = box.querySelector('.open p'), touch = matchMedia('(pointer: coarse)').matches; if (!calm) hint.textContent = `${touch ? 'Tap' : 'Click'} the wave to start the engine, or scroll to enter quietly`;
+  let playing = false, near = 0, gas = 0, px = 0, pt = 0, told = 0, tried = false;
+  const begin = () => { sound.wake().then((ok) => { if (!ok || playing) return; playing = true; hint.textContent = touch ? 'Tap again to rev it' : 'Move along the wave to rev it'; }, () => {}); }, reach = () => Math.min(H * .30, W * .5);
+  const press = (e) => { if (state !== 'waiting') return; near = 1; pt = e.timeStamp; begin(); gas = Math.max(gas, .5); };
+  const listen = (e) => { const dt = e.timeStamp - pt; if (dt > 0 && dt < 200) gas = Math.min(1, gas + Math.abs(e.clientX - px) / W * 1.5); px = e.clientX; pt = e.timeStamp; near = smooth(reach(), reach() * .7, Math.abs(e.clientY - H / 2)) * !button.contains(e.target); if (!tried) { tried = true; begin(); } };
+  const hear = (now, dt) => { gas *= Math.exp(-dt * 2.2); if (!playing || state !== 'waiting' || now - told < 50) return; told = now; try { sound.hover(document.hidden || !alive ? 0 : near, gas); } catch { playing = false; } };
+  const quiet = () => { near = 0; if (playing && state === 'waiting') sound.hover(0, 0); };
+  box.addEventListener('click', press); addEventListener('pointermove', listen); document.addEventListener('pointerleave', quiet); document.addEventListener('visibilitychange', quiet);
   const move = (e) => { hand.tx = ((e.clientX / W - .5) * W) / Math.min(W * .84, 1500) + .5; hand.tz = 1; }, out = () => { hand.tz = 0; };
   if (!calm) { addEventListener('pointermove', move); document.addEventListener('pointerleave', out); }
 
@@ -118,8 +130,8 @@ function createWave(canvas) {
     frame = calm ? 0 : requestAnimationFrame(draw);
     const dt = Math.min(.05, Math.max(0, now - last) / 1000), s = since(), f = s - late; last = now; const ease = 1 - Math.exp(-dt * 7);
     hand.x += (hand.tx - hand.x) * ease; hand.z += (hand.tz - hand.z) * ease; keen += ((button.matches(':hover,:focus-visible') ? .28 : 0) - keen) * ease;
-    const flash = (at) => Math.exp(-(((s - at) / .085) ** 2)); // the indicators flash twice; so does the wave
-    loud = state === 'going' ? Math.max(flash(.1), flash(.38)) + (heard ? sound.level() * 3.4 : .35 * smooth(.45, .7, s)) : state === 'asked' ? .45 + .25 * Math.sin(now / 160) : keen;
+    hear(now, dt); const flash = (at) => Math.exp(-(((s - at) / .085) ** 2)); // the indicators flash twice; so does the wave
+    loud = state === 'going' ? Math.max(flash(.1), flash(.38)) + (heard ? sound.level() * 3 : .35 * smooth(.45, .7, s)) : state === 'asked' ? .45 + .25 * Math.sin(now / 160) : Math.max(keen, playing ? sound.level() * 2.2 : 0);
     gl.uniform2f(U.size, W, H); gl.uniform1f(U.t, calm ? 3.1 : 3.1 + (now - start) / 1000); gl.uniform1f(U.dpr, dpr); gl.uniform1f(U.loud, loud); gl.uniform1f(U.grow, calm ? 1 : alive ? .06 + .94 * smooth(0, 1300, now - alive) : .06);
     gl.uniform1f(U.fly, aimed ? Math.max(0, f - FLY) : 0); gl.uniform1f(U.gone, state === 'going' ? (aimed ? smooth(LAND - .1, LAND + .95, f) : smooth(.5, 1.3, f)) : 0); gl.uniform3f(U.hand, hand.x, 0, hand.z);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.POINTS, 0, lines * per);
@@ -127,11 +139,12 @@ function createWave(canvas) {
   draw(start); if (calm) addEventListener('resize', () => draw(start));
 
   return {
+    get playing() { return playing; },
     aim(points) { // each line of the wave goes to the part of the car nearest to it, so nothing has to cross the screen
       if (!points?.length) return; const n = lines * per, to = new Float32Array(n * 3); points = Array.from({ length: n }, (_, i) => points[i % points.length]).sort((p, q) => p[0] - q[0]);
       for (let i = 0; i < lines; i++) points.slice(i * per, (i + 1) * per).sort((p, q) => p[1] - q[1]).forEach((p, j) => to.set(p, (i * per + j) * 3));
       bind('to', 3, to); aimed = true;
     },
-    stop() { cancelAnimationFrame(frame); removeEventListener('resize', size); removeEventListener('pointermove', move); document.removeEventListener('pointerleave', out); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    stop() { cancelAnimationFrame(frame); removeEventListener('resize', size); removeEventListener('pointermove', move); document.removeEventListener('pointerleave', out); removeEventListener('pointermove', listen); document.removeEventListener('pointerleave', quiet); document.removeEventListener('visibilitychange', quiet); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }
